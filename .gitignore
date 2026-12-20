@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# 実在の人物の写真をリポジトリに入れないため（CLAUDE.md「プライバシー」参照）
+samples/
+private/

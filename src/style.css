@@ -1,0 +1,133 @@
+/* 暗室・コンタクトシートの雰囲気。アクセントはセーフライトの赤1色だけ。 */
+:root {
+  --bg: #111;
+  --bg-raised: #1a1a1a;
+  --line: #2a2a2a;
+  --text: #ece6dc;
+  --text-dim: #8a847a;
+  --accent: #c8321e;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+    'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.app {
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bar h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.04em;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.steps li {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+  border-right: 1px solid var(--line);
+}
+
+.steps li:last-child {
+  border-right: 0;
+}
+
+.steps li[aria-current='step'] {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.steps .mono {
+  display: block;
+}
+
+.stage {
+  flex: 1;
+  padding: 24px 16px;
+}
+
+.empty {
+  border: 1px dashed var(--line);
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.empty p {
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--text);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 28px;
+  min-height: 44px;
+}
+
+.btn:disabled {
+  border-color: var(--line);
+  color: var(--text-dim);
+}
+
+.foot {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+}
