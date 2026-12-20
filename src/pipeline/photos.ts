@@ -1,5 +1,6 @@
 import { dateSortKey } from './date';
 import type { CaptureDate } from './exif';
+import type { PoseResult } from './torso';
 
 export interface Photo {
   id: number;
@@ -7,8 +8,10 @@ export interface Photo {
   date: CaptureDate;
   /** 'exif'：EXIF の撮影日時 / 'file'：読めなかったのでファイルの更新日時で代用 */
   dateSource: 'exif' | 'file';
-  /** 一覧用の小さなサムネイル（object URL）。デコードできなかった場合は null */
-  thumbUrl: string | null;
+  /** 一覧用のサムネイル（object URL と大きさ）。デコードできなかった場合は null */
+  thumb: { url: string; width: number; height: number } | null;
+  /** 姿勢推定の結果。まだ実行していなければ undefined、デコードできなかったら null */
+  pose?: PoseResult | null;
 }
 
 /** 撮影日時の古い順。同じ日時ならファイルの更新日時、最後に選んだ順。 */

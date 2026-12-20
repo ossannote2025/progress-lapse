@@ -4,22 +4,31 @@ progress-lapse が利用しているサードパーティのコンポーネン�
 
 ## 配布物（ビルド後のアプリ）に含まれるもの
 
-現時点（v0.1 ステップ2）では、ビルド後のアプリに同梱しているサードパーティのコードはありません。
+| コンポーネント | バージョン | ライセンス | 配布物の中の場所 | 入手元 |
+|---|---|---|---|---|
+| MediaPipe Tasks Vision（JavaScript） | 0.10.35 | Apache-2.0 | `assets/index-*.js` に同梱 | npm `@mediapipe/tasks-vision` |
+| MediaPipe Tasks Vision（WASM） | 0.10.35 | Apache-2.0（同梱コンポーネントは下記） | `mediapipe/wasm/vision_wasm_internal.*`, `mediapipe/wasm/vision_wasm_nosimd_internal.*` | 同上の `wasm/` からビルド時にコピー（`scripts/copy-mediapipe.mjs`） |
+| Pose Landmarker（Full）モデル | float16 / 1 | Apache-2.0 | `mediapipe/pose_landmarker_full.task` | `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task` |
 
-> Vite がビルド時に挿入する小さなランタイム（modulepreload のポリフィル）は Vite（MIT）由来です。
+- Apache License 2.0 の全文は [`public/mediapipe/LICENSE`](public/mediapipe/LICENSE) に置き、配布物（`mediapipe/LICENSE`）にも含めています。このファイルは MediaPipe リポジトリの LICENSE と同じ内容です（0.10.35 の npm パッケージには LICENSE が入っていないため、同じプロジェクトの `@mediapipe/tasks-vision@1.4.0` 同梱の LICENSE を使用）。
+- モデルのライセンスは、モデルカード「BlazePose GHUM 3D」の “LICENSED UNDER: Apache License, Version 2.0” によります。
+  - SHA-256: `5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1`
+- EXIF の撮影日時の読み込みは、外部ライブラリを使わず `src/pipeline/exif.ts` で自前実装しています。
 
-今後追加する予定のもの（追加時に下の表へ記載）：
+### MediaPipe を 0.10.35 に固定している理由
 
-- `@mediapipe/tasks-vision`（npm）
-- `public/mediapipe/` に置く MediaPipe の WASM ファイル
-- `public/mediapipe/` に置くモデルファイル（`.task`）
-- MP4 マルチプレクサ
+`@mediapipe/tasks-vision` は **1.0.0 以降、利用状況のメトリクス（端末の種類、タスクの種類、処理時間など）を Google のサーバー（`odml.pa.googleapis.com`）に送る処理** が組み込まれており、止めるオプションがありません（1.5.0 同梱の NOTICE 冒頭「MediaPipe Tasks Privacy Notice」とバンドルのコードで確認）。写真そのものは送られませんが、このアプリの「外部へ通信しない」方針に合わないため、送信処理を含まない最後のバージョン 0.10.35（2026-04-27 公開）を使っています。
 
-| コンポーネント | バージョン | ライセンス | 入手元 |
-|---|---|---|---|
-| （なし） | | | |
+あわせて、本番ビルドの HTML に Content-Security-Policy（`connect-src 'self'`）を入れ、アプリ自身のオリジン以外への通信をブラウザ側でも止めています（`vite.config.ts`）。
 
-EXIFの撮影日時の読み込みは、外部ライブラリを使わず `src/pipeline/exif.ts` で自前実装しています。
+### WASM に含まれるサードパーティのコンポーネント
+
+0.10.35 の npm パッケージには NOTICE ファイルが含まれていません。参考として、同じプロジェクトの 1.5.0 に同梱されている NOTICE（Abseil、Protocol Buffers、TensorFlow Lite、Eigen など、約500項目）のライセンスを確認した結果は次のとおりです。
+
+- 含まれるライセンス：Apache-2.0、BSD、MIT、ISC、zlib、Unicode、Boost Software License、MPL-2.0（Eigen）、パブリックドメイン相当
+- GPL / LGPL / AGPL のコンポーネントは見つかりませんでした（“General Public License” の文字列は MPL-2.0 本文の定義の中だけ）
+
+0.10.35 の WASM の構成が 1.5.0 と完全に同じかは確認できていません。
 
 ## 開発時だけ使うもの（配布物には含まれない）
 

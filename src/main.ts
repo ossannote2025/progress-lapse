@@ -1,4 +1,5 @@
 import './style.css';
+import { mountAlign } from './ui/align';
 import { mountSelect } from './ui/select';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -11,9 +12,9 @@ app.innerHTML = `
       <span class="mono">v${__APP_VERSION__}</span>
     </header>
     <ol class="steps">
-      <li aria-current="step"><span class="mono">01</span>選ぶ</li>
-      <li><span class="mono">02</span>合わせる</li>
-      <li><span class="mono">03</span>書き出す</li>
+      <li data-step="select"><span class="mono">01</span>選ぶ</li>
+      <li data-step="align"><span class="mono">02</span>合わせる</li>
+      <li data-step="export"><span class="mono">03</span>書き出す</li>
     </ol>
     <main class="stage" data-stage></main>
     <footer class="foot">
@@ -22,4 +23,22 @@ app.innerHTML = `
   </div>
 `;
 
-mountSelect(app.querySelector<HTMLElement>('[data-stage]')!);
+const stage = app.querySelector<HTMLElement>('[data-stage]')!;
+type Step = 'select' | 'align';
+let unmount: (() => void) | void;
+
+function go(step: Step): void {
+  unmount?.();
+  for (const li of app!.querySelectorAll<HTMLElement>('[data-step]')) {
+    if (li.dataset.step === step) li.setAttribute('aria-current', 'step');
+    else li.removeAttribute('aria-current');
+  }
+  stage.replaceChildren();
+  window.scrollTo(0, 0);
+  unmount =
+    step === 'select'
+      ? mountSelect(stage, { onNext: () => go('align') })
+      : mountAlign(stage, { onBack: () => go('select') });
+}
+
+go('select');
