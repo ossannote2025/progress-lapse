@@ -47,14 +47,15 @@ export async function resolveDate(
 }
 
 /**
- * 一覧用の小さなサムネイルを作り、object URL を返す。デコードできなければ null。
+ * 写真をデコードし、長辺を longSide 以下に縮小したキャンバスを返す。デコードできなければ null。
+ * 元の大きな画像はこの関数の中で解放する（呼び出し側には縮小したキャンバスだけが残る）。
  *
  * createImageBitmap ではなく <img> でデコードしているのは、<img> は主要ブラウザで
  * EXIF Orientation を反映することが決まっているため（CSS image-orientation: from-image が既定）。
  * 要実機確認：iPhone Safari で縦向きの写真が横倒しにならないこと。
  * 要実機確認：HEIC のまま渡された場合に Safari でデコードできること。
  */
-export async function makeThumbnail(file: File): Promise<string | null> {
+export async function decodeScaled(file: File, longSide: number): Promise<HTMLCanvasElement | null> {
   const src = URL.createObjectURL(file);
   const img = new Image();
   try {
@@ -63,7 +64,7 @@ export async function makeThumbnail(file: File): Promise<string | null> {
     const w = img.naturalWidth;
     const h = img.naturalHeight;
     if (!w || !h) return null;
-    const scale = Math.min(1, THUMB_LONG_SIDE / Math.max(w, h));
+    const scale = Math.min(1, longSide / Math.max(w, h));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(h * scale));
@@ -71,16 +72,30 @@ export async function makeThumbnail(file: File): Promise<string | null> {
     if (!ctx) return null;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', 0.8),
-    );
-    // 大きなキャンバスを持ち続けないように、すぐ縮めて解放を促す
-    canvas.width = canvas.height = 0;
-    return blob ? URL.createObjectURL(blob) : null;
+    return canvas;
   } catch {
     return null;
   } finally {
     img.src = '';
     URL.revokeObjectURL(src);
   }
+}
+
+/** キャンバスのメモリを早めに手放す（iPhone Safari はキャンバスの合計サイズに上限がある）。 */
+export function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = canvas.height = 0;
+}
+
+/** 一覧用の小さなサムネイルを作り、object URL を返す。デコードできなければ null。 */
+export async function makeThumbnail(
+  file: File,
+): Promise<{ url: string; width: number; height: number } | null> {
+  const canvas = await decodeScaled(file, THUMB_LONG_SIDE);
+  if (!canvas) return null;
+  const { width, height } = canvas;
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.8),
+  );
+  releaseCanvas(canvas);
+  return blob ? { url: URL.createObjectURL(blob), width, height } : null;
 }

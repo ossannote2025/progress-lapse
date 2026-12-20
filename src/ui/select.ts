@@ -1,17 +1,16 @@
 import { formatDate } from '../pipeline/date';
 import { makeThumbnail, resolveDate } from '../pipeline/load';
 import { type Photo, sortPhotos } from '../pipeline/photos';
+import { state } from '../state';
+import { frame } from './sheet';
 
 /** 同時に処理する写真の数。大きな写真を一度にたくさんデコードするとiPhoneでタブが落ちるので少なめ。 */
 const CONCURRENCY = 2;
 
-/**
- * 「選ぶ」画面。写真を選んで撮影日時順に並べ、コマ一覧を表示する。
- * ファイル名は画面に出さない（CLAUDE.md「プライバシー」5）。
- */
-export function mountSelect(root: HTMLElement): void {
-  let photos: Photo[] = [];
-  let nextId = 0;
+let nextId = 0;
+
+/** 「選ぶ」画面。写真を選んで撮影日時順に並べ、コマ一覧を表示する。 */
+export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): void {
   let loading: { done: number; total: number } | null = null;
 
   root.innerHTML = `
@@ -28,8 +27,8 @@ export function mountSelect(root: HTMLElement): void {
     </div>
     <p class="mono note" data-note hidden>＊ 撮影日時が読めず、ファイルの日付で代用</p>
     <ol class="sheet" data-sheet></ol>
-    <div class="next">
-      <button class="btn" type="button" disabled data-next>合わせる</button>
+    <div class="next" data-next-row>
+      <button class="btn" type="button" data-next>合わせる</button>
     </div>
   `;
 
@@ -40,14 +39,16 @@ export function mountSelect(root: HTMLElement): void {
   const note = $<HTMLElement>('[data-note]');
   const clearBtn = $<HTMLButtonElement>('[data-clear]');
   const addLabel = $<HTMLLabelElement>('[data-add]');
-  const next = $<HTMLElement>('.next');
+  const nextRow = $<HTMLElement>('[data-next-row]');
 
   const render = () => {
+    const photos = state.photos;
     const has = photos.length > 0;
-    empty.hidden = has || loading !== null;
-    clearBtn.hidden = !has || loading !== null;
-    addLabel.hidden = !has || loading !== null;
-    next.hidden = !has || loading !== null;
+    const busy = loading !== null;
+    empty.hidden = has || busy;
+    clearBtn.hidden = !has || busy;
+    addLabel.hidden = !has || busy;
+    nextRow.hidden = !has || busy;
     note.hidden = !photos.some((p) => p.dateSource === 'file');
 
     if (loading) {
@@ -76,15 +77,15 @@ export function mountSelect(root: HTMLElement): void {
     const worker = async () => {
       for (let file = queue.shift(); file; file = queue.shift()) {
         const { date, source } = await resolveDate(file);
-        const thumbUrl = await makeThumbnail(file);
-        added.push({ id: nextId++, file, date, dateSource: source, thumbUrl });
+        const thumb = await makeThumbnail(file);
+        added.push({ id: nextId++, file, date, dateSource: source, thumb });
         loading!.done++;
         summary.textContent = `読み込み中 ${loading!.done}/${loading!.total}`;
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
-    photos = sortPhotos([...photos, ...added]);
+    state.photos = sortPhotos([...state.photos, ...added]);
     loading = null;
     render();
   };
@@ -98,40 +99,12 @@ export function mountSelect(root: HTMLElement): void {
   });
 
   clearBtn.addEventListener('click', () => {
-    for (const p of photos) if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl);
-    photos = [];
+    for (const p of state.photos) if (p.thumb) URL.revokeObjectURL(p.thumb.url);
+    state.photos = [];
     render();
   });
 
+  $<HTMLButtonElement>('[data-next]').addEventListener('click', opts.onNext);
+
   render();
-}
-
-function frame(p: Photo, index: number): HTMLLIElement {
-  const li = document.createElement('li');
-  li.className = 'frame';
-  const no = String(index + 1).padStart(3, '0');
-  const date = formatDate(p.date) + (p.dateSource === 'file' ? '＊' : '');
-
-  if (p.thumbUrl) {
-    const img = document.createElement('img');
-    img.src = p.thumbUrl;
-    img.alt = `コマ ${no} ${date}`;
-    img.decoding = 'async';
-    li.append(img);
-  } else {
-    const ph = document.createElement('div');
-    ph.className = 'frame-missing';
-    ph.textContent = '表示できません';
-    li.append(ph);
-  }
-
-  const cap = document.createElement('div');
-  cap.className = 'frame-cap mono';
-  const a = document.createElement('span');
-  a.textContent = no;
-  const b = document.createElement('span');
-  b.textContent = date;
-  cap.append(a, b);
-  li.append(cap);
-  return li;
 }

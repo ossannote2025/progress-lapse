@@ -205,7 +205,16 @@ label.btn {
 }
 
 .frame {
+  position: relative;
   background: #000;
+}
+
+.frame:has(.frame-status) {
+  cursor: pointer;
+}
+
+.frame-pic {
+  position: relative;
 }
 
 .frame img,
@@ -239,5 +248,126 @@ label.btn {
 
 .next {
   padding: 16px;
+  text-align: right;
+}
+
+/* ---- 合わせる：姿勢推定のデバッグ表示 ---- */
+
+.pose-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pose-overlay line {
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pose-overlay circle {
+  fill: var(--accent);
+  stroke: #000;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pose-overlay circle.low {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+
+.frame-status {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 4px;
+  font-size: 10px;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--text-dim);
+}
+
+.frame-status[data-status='ok'] {
+  color: var(--text);
+}
+
+.frame-status[data-status='review'],
+.frame-status[data-status='error'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.detail {
+  width: 100%;
+  max-width: 560px;
+  max-height: 100dvh;
+  overflow-y: auto;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.detail::backdrop {
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.detail-pic {
+  position: relative;
+  background: #000;
+  aspect-ratio: 3 / 4;
+}
+
+.detail-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.detail-body {
+  padding: 10px 16px 16px;
+}
+
+.detail-head {
+  font-size: 12px;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-bottom: 12px;
+}
+
+.detail-table caption {
+  text-align: left;
+  padding-bottom: 4px;
+}
+
+.detail-table th,
+.detail-table td {
+  text-align: right;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--line);
+  font-weight: normal;
+}
+
+.detail-table th:first-child,
+.detail-table td:first-child {
+  text-align: left;
+}
+
+.detail-table tr.low td {
+  color: var(--accent);
+}
+
+.detail form {
   text-align: right;
 }
