@@ -371,3 +371,48 @@ label.btn {
 .detail form {
   text-align: right;
 }
+
+/* ---- 合わせる：位置合わせの結果 ---- */
+
+.toolbar-sub {
+  min-height: 0;
+  padding-top: 0;
+}
+
+.seg {
+  display: flex;
+}
+
+.seg .btn + .btn {
+  border-left: 0;
+}
+
+.btn[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.sheet.is-output .frame img,
+.sheet.is-output .frame-missing {
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+}
+
+.detail-pic.is-output {
+  aspect-ratio: 9 / 16;
+  max-height: 70dvh;
+  margin: 0 auto;
+}
+
+.detail-pic.is-output img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pose-overlay line.guide {
+  stroke: rgba(236, 230, 220, 0.35);
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+}

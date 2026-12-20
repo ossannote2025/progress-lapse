@@ -1,6 +1,6 @@
 import { formatDate } from '../pipeline/date';
 import { makeThumbnail, resolveDate } from '../pipeline/load';
-import { type Photo, sortPhotos } from '../pipeline/photos';
+import { type Photo, releasePhoto, sortPhotos } from '../pipeline/photos';
 import { state } from '../state';
 import { frame } from './sheet';
 
@@ -99,7 +99,7 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
   });
 
   clearBtn.addEventListener('click', () => {
-    for (const p of state.photos) if (p.thumb) URL.revokeObjectURL(p.thumb.url);
+    for (const p of state.photos) releasePhoto(p);
     state.photos = [];
     render();
   });

@@ -8,3 +8,25 @@ export const ANALYSIS_LONG_SIDE = 1024;
 
 /** 1枚の写真から検出する人数の上限。複数人いれば一番大きい人を使う。 */
 export const MAX_POSES = 3;
+
+/** 書き出す動画（と位置合わせの基準）のキャンバスの大きさ */
+export const OUTPUT_WIDTH = 1080;
+export const OUTPUT_HEIGHT = 1920;
+
+/**
+ * 位置合わせの基準の配置（出力キャンバス上の px）。
+ * どの写真も、肩の中点と腰の中点がここに来るように拡大縮小・回転・平行移動する。
+ * 胴の長さ（2点の距離）がそろうので、肩幅などの変化はそのまま映る。
+ */
+export const TARGET_SHOULDER_MID = { x: 540, y: 640 } as const;
+export const TARGET_HIP_MID = { x: 540, y: 1100 } as const;
+
+/**
+ * 自動合わせの結果が怪しいとみなす条件（満たせば「要確認」にする）。
+ * 胴の傾きが大きすぎる、または写真の中で胴が小さすぎる場合。
+ */
+export const MAX_TORSO_TILT_DEG = 30;
+export const MIN_TORSO_LENGTH = 0.05; // 画像の高さに対する割合
+
+/** 書き出し・拡大表示で写真をデコードするときの長辺の上限（iPhone のメモリ対策） */
+export const MAX_SOURCE_LONG_SIDE = 2048;
