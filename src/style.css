@@ -95,10 +95,11 @@ body {
 
 .stage {
   flex: 1;
-  padding: 24px 16px;
+  padding: 0 0 24px;
 }
 
 .empty {
+  margin: 24px 16px 0;
   border: 1px dashed var(--line);
   padding: 40px 16px;
   text-align: center;
@@ -122,6 +123,24 @@ body {
   min-height: 44px;
 }
 
+.btn:active {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.btn-sm {
+  font-size: 13px;
+  padding: 6px 14px;
+  min-height: 36px;
+}
+
+label.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
 .btn:disabled {
   border-color: var(--line);
   color: var(--text-dim);
@@ -130,4 +149,95 @@ body {
 .foot {
   padding: 12px 16px 16px;
   border-top: 1px solid var(--line);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---- 選ぶ：コンタクトシート ---- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 16px;
+}
+
+.toolbar .actions {
+  display: flex;
+  gap: 6px;
+}
+
+.summary {
+  white-space: pre;
+}
+
+.note {
+  margin: 0 16px 8px;
+}
+
+.sheet {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+  background: #000;
+}
+
+@media (min-width: 520px) {
+  .sheet {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.frame {
+  background: #000;
+}
+
+.frame img,
+.frame-missing {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--bg-raised);
+}
+
+.frame-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.frame-cap {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 4px 3px;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.frame-cap span:first-child {
+  color: var(--accent);
+}
+
+.next {
+  padding: 16px;
+  text-align: right;
 }
