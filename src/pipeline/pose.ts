@@ -1,5 +1,6 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { MAX_POSES, VISIBILITY_THRESHOLD } from '../config';
+import { assetSize, assetsSaved, loadAsset } from './assets';
 import { evaluatePoses, type PoseResult } from './torso';
 
 /**
@@ -8,7 +9,7 @@ import { evaluatePoses, type PoseResult } from './torso';
  * - WASM とモデルは public/mediapipe/ から自前で配信する（外部CDNを使わない）
  * - @mediapipe/tasks-vision は 0.10.35 に固定している。1.0.0 以降は利用状況のメトリクスを
  *   Google に送る処理が入っており、止めるオプションがないため（THIRD_PARTY_NOTICES.md 参照）
- * - 読み込みの進み具合を出すため、WASM とモデルは自分で fetch してから MediaPipe に渡す
+ * - 進み具合を出して端末に保存するため、WASM とモデルは自分で読み込んでから（assets.ts） MediaPipe に渡す
  *   （WASM は blob: URL、モデルはバッファとして渡すので、二重にダウンロードしない）
  */
 
@@ -34,55 +35,74 @@ function hasWebGL2(): boolean {
   }
 }
 
-/** 本体を少しずつ読み、読んだバイト数を知らせる。 */
-async function fetchBytes(url: string, onBytes: (n: number) => void): Promise<Uint8Array> {
-  const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`${url} を読み込めませんでした（${res.status}）`);
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let n = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    n += value.byteLength;
-    onBytes(n);
-  }
-  const out = new Uint8Array(n);
-  let p = 0;
-  for (const c of chunks) {
-    out.set(c, p);
-    p += c.byteLength;
-  }
-  return out;
+type Fileset = Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>;
+interface Assets {
+  fileset: Fileset;
+  wasm: Uint8Array;
+  model: Uint8Array;
 }
 
-const fileName = (path: string) => path.split('/').pop() ?? '';
+let assets: Promise<Assets> | null = null;
+let downloadState = { loaded: 0, total: 0 };
+const downloadListeners = new Set<() => void>();
+
+// SIMD の有無に合わせて、読むべき WASM のパスが決まる
+const resolveFileset = () => FilesetResolver.forVisionTasks(`${BASE}/wasm`);
+
+async function fetchAssets(): Promise<Assets> {
+  const fileset = await resolveFileset();
+  const urls = [fileset.wasmBinaryPath, MODEL_PATH] as const;
+  const loaded = [0, 0];
+  const total = assetSize(urls[0]) + assetSize(urls[1]);
+  const report = (i: number, n: number) => {
+    loaded[i] = n;
+    downloadState = { loaded: Math.min(total, loaded[0]! + loaded[1]!), total };
+    for (const f of downloadListeners) f();
+  };
+  report(0, 0);
+  const [wasm, model] = await Promise.all([
+    loadAsset(urls[0], (n) => report(0, n)),
+    loadAsset(urls[1], (n) => report(1, n)),
+  ]);
+  return { fileset, wasm, model };
+}
+
+/** ダウンロードを1回だけ行う（先読みと「合わせる」で共有する）。失敗したら次に呼ばれたときにやり直す。 */
+function loadAssets(): Promise<Assets> {
+  assets ??= fetchAssets().catch((e) => {
+    assets = null;
+    throw e;
+  });
+  return assets;
+}
+
+/** 解析用データを裏で先に読んでおく。失敗しても「合わせる」でやり直すので、ここでは無視する。 */
+export function preloadPoseAssets(): void {
+  if (!landmarker) loadAssets().catch(() => {});
+}
+
+/** 解析用データをこれからダウンロードする必要があるか。 */
+export async function needsPoseDownload(): Promise<boolean> {
+  if (landmarker || assets) return false;
+  const fileset = await resolveFileset();
+  return !(await assetsSaved([fileset.wasmBinaryPath, MODEL_PATH]));
+}
 
 async function create(
   onProgress?: (p: LoadProgress) => void,
 ): Promise<{ lm: PoseLandmarker; delegate: Delegate }> {
-  // SIMD の有無に合わせて、読むべき WASM のパスが決まる
-  const fileset = await FilesetResolver.forVisionTasks(`${BASE}/wasm`);
-  const wasmTotal = __MEDIAPIPE_SIZES__[fileName(fileset.wasmBinaryPath)] ?? 0;
-  const modelTotal = __MEDIAPIPE_SIZES__[MODEL_FILE] ?? 0;
-  const total = wasmTotal + modelTotal;
-  let wasmLoaded = 0;
-  let modelLoaded = 0;
-  const report = () =>
-    onProgress?.({ phase: 'download', loaded: Math.min(total, wasmLoaded + modelLoaded), total });
-  report();
-
-  const [wasm, model] = await Promise.all([
-    fetchBytes(fileset.wasmBinaryPath, (n) => {
-      wasmLoaded = n;
-      report();
-    }),
-    fetchBytes(MODEL_PATH, (n) => {
-      modelLoaded = n;
-      report();
-    }),
-  ]);
+  const report = () => onProgress?.({ phase: 'download', ...downloadState });
+  downloadListeners.add(report);
+  let loaded: Assets;
+  try {
+    const pending = loadAssets();
+    if (downloadState.loaded < downloadState.total) report();
+    loaded = await pending;
+  } finally {
+    downloadListeners.delete(report);
+  }
+  const { fileset, wasm, model } = loaded;
+  assets = null; // MediaPipe に渡したあとは要らないので、メモリを解放できるようにする
   onProgress?.({ phase: 'init' });
 
   const wasmUrl = URL.createObjectURL(new Blob([wasm as BlobPart], { type: 'application/wasm' }));
