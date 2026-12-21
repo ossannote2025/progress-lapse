@@ -9,11 +9,21 @@ progress-lapse が利用しているサードパーティのコンポーネン�
 | MediaPipe Tasks Vision（JavaScript） | 0.10.35 | Apache-2.0 | `assets/index-*.js` に同梱 | npm `@mediapipe/tasks-vision` |
 | MediaPipe Tasks Vision（WASM） | 0.10.35 | Apache-2.0（同梱コンポーネントは下記） | `mediapipe/wasm/vision_wasm_internal.*`, `mediapipe/wasm/vision_wasm_nosimd_internal.*` | 同上の `wasm/` からビルド時にコピー（`scripts/copy-mediapipe.mjs`） |
 | Pose Landmarker（Full）モデル | float16 / 1 | Apache-2.0 | `mediapipe/pose_landmarker_full.task` | `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task` |
+| Mediabunny | 1.66.8 | MPL-2.0 | `assets/export-*.js` に同梱（書き出し画面を開いたときに読み込む） | npm `mediabunny`（ソース：https://github.com/Vanilagy/mediabunny ） |
 
 - Apache License 2.0 の全文は [`public/mediapipe/LICENSE`](public/mediapipe/LICENSE) に置き、配布物（`mediapipe/LICENSE`）にも含めています。このファイルは MediaPipe リポジトリの LICENSE と同じ内容です（0.10.35 の npm パッケージには LICENSE が入っていないため、同じプロジェクトの `@mediapipe/tasks-vision@1.4.0` 同梱の LICENSE を使用）。
 - モデルのライセンスは、モデルカード「BlazePose GHUM 3D」の “LICENSED UNDER: Apache License, Version 2.0” によります。
   - SHA-256: `5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1`
 - EXIF の撮影日時の読み込みは、外部ライブラリを使わず `src/pipeline/exif.ts` で自前実装しています。
+
+### Mediabunny（MP4 マルチプレクサ）について
+
+- 採用前の確認（2026-12-21）
+  - メンテナンス：最新版 1.66.8 は 2026-12-15 公開。11〜12月だけで6回リリースがあり、活発に保守されている
+  - ライセンス：MPL-2.0（CLAUDE.md で許可されているライセンス）。依存は型定義 `@types/dom-webcodecs`・`@types/dom-mediacapture-transform`（どちらも MIT、型だけなので配布物には入らない）
+  - 同じ作者の `mp4-muxer`（MIT）は npm 上で “superseded by Mediabunny” として非推奨になっているため不採用。`mp4box`（BSD-3-Clause）は主に分離（demux）用で、多重化の API が書き出し用途に向かないため不採用
+  - 通信：バンドルに含まれる `fetch` は URL から動画を読み込む機能（`UrlSource`）だけで、このアプリでは使っていない。送信処理やテレメトリはない
+- MPL-2.0 はファイル単位のコピーレフトです。このアプリは Mediabunny のソースを改変せずに使っています。配布物には各ファイルのライセンス告知（`/*! ... */`）を残し（`vite.config.ts` の `comments.legal`）、ライセンス全文を `licenses/mediabunny-MPL-2.0.txt`（[`public/licenses/mediabunny-MPL-2.0.txt`](public/licenses/mediabunny-MPL-2.0.txt)）に置いています。ソースコードは上記の npm パッケージと GitHub リポジトリで入手できます。
 
 ### MediaPipe を 0.10.35 に固定している理由
 

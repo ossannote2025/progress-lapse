@@ -23,6 +23,7 @@ const CSP = [
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
   "img-src 'self' blob: data:",
+  "media-src 'self' blob:",
   "connect-src 'self'",
   "worker-src 'self' blob:",
   "object-src 'none'",
@@ -52,5 +53,10 @@ export default defineConfig(({ command }) => ({
   },
   build: {
     target: 'es2022',
+    rolldownOptions: {
+      // 依存ライブラリのライセンス表記（/*! ... */）を配布物に残す。
+      // mediabunny（MPL-2.0）はファイルごとにライセンスの告知が必要なため
+      output: { comments: { legal: true } },
+    },
   },
 }));

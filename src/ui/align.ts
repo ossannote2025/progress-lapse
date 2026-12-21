@@ -39,7 +39,10 @@ function computeAlign(pose: PoseResult | null, aspect: number): AlignState {
  * 写真ごとに姿勢推定 → 相似変換で位置合わせし、合わせた結果を一覧で見せる。
  * 「元の写真」に切り替えると、検出した4点を元の写真の上に描く（デバッグ表示）。
  */
-export function mountAlign(root: HTMLElement, opts: { onBack: () => void }): () => void {
+export function mountAlign(
+  root: HTMLElement,
+  opts: { onBack: () => void; onNext: () => void },
+): () => void {
   let disposed = false;
   let mode: FrameMode = 'aligned';
   let playTimer: number | undefined;
@@ -61,7 +64,7 @@ export function mountAlign(root: HTMLElement, opts: { onBack: () => void }): () 
     <p class="mono note" data-error hidden></p>
     <ol class="sheet" data-sheet></ol>
     <div class="next">
-      <button class="btn" type="button" disabled>書き出す</button>
+      <button class="btn" type="button" disabled data-next>書き出す</button>
     </div>
     <dialog class="detail" data-detail>
       <div class="detail-pic" data-detail-pic></div>
@@ -87,6 +90,8 @@ export function mountAlign(root: HTMLElement, opts: { onBack: () => void }): () 
   const dialog = $<HTMLDialogElement>('[data-detail]');
   const player = $<HTMLDialogElement>('[data-player]');
   const playBtn = $<HTMLButtonElement>('[data-play]');
+  const nextBtn = $<HTMLButtonElement>('[data-next]');
+  nextBtn.addEventListener('click', opts.onNext);
 
   $<HTMLButtonElement>('[data-back]').addEventListener('click', opts.onBack);
 
@@ -115,6 +120,7 @@ export function mountAlign(root: HTMLElement, opts: { onBack: () => void }): () 
     summary.textContent =
       done < ps.length ? `${prefix}解析中 ${done}/${ps.length}` : `OK ${ok}  要確認 ${ps.length - ok}`;
     playBtn.disabled = done < ps.length || ps.length === 0;
+    nextBtn.disabled = playBtn.disabled;
   };
 
   const updateFrame = (p: Photo) => {

@@ -24,21 +24,30 @@ app.innerHTML = `
 `;
 
 const stage = app.querySelector<HTMLElement>('[data-stage]')!;
-type Step = 'select' | 'align';
+type Step = 'select' | 'align' | 'export';
 let unmount: (() => void) | void;
+let navigation = 0;
 
 function go(step: Step): void {
+  const nav = ++navigation;
   unmount?.();
+  unmount = undefined;
   for (const li of app!.querySelectorAll<HTMLElement>('[data-step]')) {
     if (li.dataset.step === step) li.setAttribute('aria-current', 'step');
     else li.removeAttribute('aria-current');
   }
   stage.replaceChildren();
   window.scrollTo(0, 0);
-  unmount =
-    step === 'select'
-      ? mountSelect(stage, { onNext: () => go('align') })
-      : mountAlign(stage, { onBack: () => go('select') });
+  if (step === 'select') {
+    unmount = mountSelect(stage, { onNext: () => go('align') });
+  } else if (step === 'align') {
+    unmount = mountAlign(stage, { onBack: () => go('select'), onNext: () => go('export') });
+  } else {
+    // 書き出し（mediabunny を含む）は最初の表示に要らないので、開いたときに読み込む
+    void import('./ui/export').then(({ mountExport }) => {
+      if (nav === navigation) unmount = mountExport(stage, { onBack: () => go('align') });
+    });
+  }
 }
 
 go('select');

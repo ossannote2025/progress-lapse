@@ -35,7 +35,7 @@
 - [x] 2. 写真の選択・EXIFで並べ替え・コマ一覧の表示
 - [x] 3. 姿勢推定（肩・腰の4点）のデバッグ表示
 - [x] 4. 相似変換による位置合わせ
-- [ ] 5. MP4の書き出し
+- [x] 5. MP4の書き出し
 
 予定している機能：
 - 複数の写真を読み込み、撮影日（EXIF）で並べ替え
@@ -58,8 +58,8 @@
 |---|---|
 | ビルド | Vite + TypeScript |
 | 姿勢推定・人物の切り出し | MediaPipe Tasks Vision（Pose Landmarker / Image Segmenter） |
-| 動画の書き出し | WebCodecs（H.264）＋ MP4マルチプレクサ。非対応の環境では MediaRecorder を使う |
-| EXIFの読み込み | 軽量なEXIFライブラリ |
+| 動画の書き出し | WebCodecs（H.264）＋ MP4マルチプレクサ（Mediabunny）。非対応の環境では MediaRecorder を使う |
+| EXIFの読み込み | 自前の実装（撮影日時だけを読む） |
 | 公開 | GitHub Pages（GitHub Actionsで自動デプロイ） |
 
 ## 開発

@@ -30,3 +30,13 @@ export const MIN_TORSO_LENGTH = 0.05; // 画像の高さに対する割合
 
 /** 書き出し・拡大表示で写真をデコードするときの長辺の上限（iPhone のメモリ対策） */
 export const MAX_SOURCE_LONG_SIDE = 2048;
+
+/** 書き出しのフレームレート */
+export const OUTPUT_FPS = 30;
+/** H.264 のビットレート（bps）。静止画が多いので控えめ */
+export const OUTPUT_BITRATE = 6_000_000;
+
+/** 書き出し設定の初期値（秒） */
+export const DEFAULT_FRAME_DURATION = 0.4;
+export const DEFAULT_FADE_DURATION = 0.2;
+export const DEFAULT_END_HOLD = 1.0;
