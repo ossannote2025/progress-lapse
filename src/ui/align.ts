@@ -5,7 +5,9 @@ import { type AlignState, type Photo, photoAspect, photoStatus } from '../pipeli
 import { detectTorso, loadPoseLandmarker } from '../pipeline/pose';
 import { drawAligned, outputCanvas, renderAlignedPreview } from '../pipeline/render';
 import type { PoseResult, TorsoPoint } from '../pipeline/torso';
+import { formatMB } from '../pipeline/eta';
 import { state } from '../state';
+import { nextPaint, ProgressView } from './progress';
 import {
   alignedOverlay,
   frame,
@@ -91,6 +93,8 @@ export function mountAlign(
   const player = $<HTMLDialogElement>('[data-player]');
   const playBtn = $<HTMLButtonElement>('[data-play]');
   const nextBtn = $<HTMLButtonElement>('[data-next]');
+  const progress = new ProgressView('progress-sticky');
+  root.querySelector('.toolbar-sub')!.after(progress.el);
   nextBtn.addEventListener('click', opts.onNext);
 
   $<HTMLButtonElement>('[data-back]').addEventListener('click', opts.onBack);
@@ -112,13 +116,12 @@ export function mountAlign(
     });
   }
 
-  const renderSummary = (prefix = '') => {
+  const renderSummary = () => {
     const ps = state.photos;
     const statuses = ps.map(photoStatus);
     const done = ps.filter((p) => p.preview !== undefined).length;
     const ok = statuses.filter((s) => s === 'ok').length;
-    summary.textContent =
-      done < ps.length ? `${prefix}解析中 ${done}/${ps.length}` : `OK ${ok}  要確認 ${ps.length - ok}`;
+    summary.textContent = done < ps.length ? '' : `OK ${ok}  要確認 ${ps.length - ok}`;
     playBtn.disabled = done < ps.length || ps.length === 0;
     nextBtn.disabled = playBtn.disabled;
   };
@@ -135,21 +138,35 @@ export function mountAlign(
       renderSummary();
       return;
     }
-    summary.textContent = 'モデルを読み込み中';
+    renderSummary();
+    progress.busy('姿勢推定のモデルを準備中');
     let delegate: string;
     try {
-      delegate = (await loadPoseLandmarker()).delegate;
+      delegate = (
+        await loadPoseLandmarker((p) => {
+          if (p.phase === 'download') {
+            // 初回だけ約20MBを読み込む（2回目からはブラウザのキャッシュ）
+            progress.set(p.loaded, p.total, 'モデルを読み込み中', `${formatMB(p.loaded)} / ${formatMB(p.total)}`);
+          } else {
+            progress.busy('モデルを準備中');
+          }
+        })
+      ).delegate;
     } catch (e) {
       console.error(e);
-      summary.textContent = '';
+      progress.hide();
       errorEl.hidden = false;
       errorEl.textContent = '姿勢推定のモデルを読み込めませんでした。ページを再読み込みしてください。';
       return;
     }
     // 1枚ずつ順に処理する（大きな写真を同時にデコードしない）
+    progress.restart();
+    let n = 0;
+    const label = () => `解析中 ${n}/${todo.length}  ${delegate}`;
+    progress.set(0, todo.length, label());
+    await nextPaint();
     for (const p of todo) {
       if (disposed) return;
-      renderSummary(`${delegate}  `);
       const canvas = await decodeScaled(p.file, ANALYSIS_LONG_SIDE);
       if (!canvas) {
         p.pose = null;
@@ -173,7 +190,13 @@ export function mountAlign(
         return;
       }
       updateFrame(p);
+      n++;
+      // 最初の1枚は GPU の準備などで遅いので、残り時間は2枚目から測る
+      if (n === 1) progress.restart(1);
+      progress.set(n, todo.length, label());
+      await nextPaint();
     }
+    progress.hide();
     renderSummary();
   };
 

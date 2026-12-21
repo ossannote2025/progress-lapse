@@ -463,31 +463,62 @@ label.btn {
   margin: 16px;
 }
 
-.progress progress {
-  display: block;
-  width: 100%;
+/* 一覧をスクロールしても見えるように、画面の上に貼りつける */
+.progress.progress-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 10px 16px 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.pbar {
+  position: relative;
   height: 4px;
-  appearance: none;
-  border: 0;
-  background: var(--line);
-  accent-color: var(--accent);
-}
-
-.progress progress::-webkit-progress-bar {
+  overflow: hidden;
   background: var(--line);
 }
 
-.progress progress::-webkit-progress-value {
+.pbar-fill {
+  height: 100%;
+  width: 0;
   background: var(--accent);
+  transition: width 0.2s linear;
 }
 
-.progress progress::-moz-progress-bar {
-  background: var(--accent);
+/* 割合がわからない待ち時間：短いバーが左右に動く */
+.pbar.is-busy .pbar-fill {
+  position: absolute;
+  width: 30%;
+  transition: none;
+  animation: pbar-busy 1.2s ease-in-out infinite alternate;
 }
 
-.progress span {
-  display: block;
+@keyframes pbar-busy {
+  from {
+    left: 0;
+  }
+  to {
+    left: 70%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pbar.is-busy .pbar-fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
+
+.pline {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 6px;
+  white-space: pre;
 }
 
 .result {
