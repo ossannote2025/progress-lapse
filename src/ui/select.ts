@@ -25,8 +25,8 @@ function freshInput(old: HTMLInputElement): void {
   old.replaceWith(input);
 }
 
-/** 「選ぶ」画面。写真を選んで撮影日時順に並べ、コマ一覧を表示する。 */
-export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): void {
+/** 「選ぶ」画面。写真を選んで撮影日時順に並べ、コマ一覧を表示する。戻り値は後片付けの関数。 */
+export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): () => void {
   let loading: { done: number; total: number } | null = null;
 
   root.innerHTML = `
@@ -115,13 +115,16 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
     render();
   };
 
-  root.addEventListener('change', (e) => {
+  const onChange = (e: Event) => {
     const input = e.target;
     if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
     const files = Array.from(input.files ?? []);
     freshInput(input);
     void addFiles(files);
-  });
+  };
+  // root は画面を切り替えても残るので、離れるときに必ず外す
+  // （外さないと、戻ってきたあと1回の選択が二重に処理され、同じ写真が重複して入る）
+  root.addEventListener('change', onChange);
 
   clearBtn.addEventListener('click', () => {
     for (const p of state.photos) releasePhoto(p);
@@ -133,4 +136,6 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
   $<HTMLButtonElement>('[data-next]').addEventListener('click', opts.onNext);
 
   render();
+
+  return () => root.removeEventListener('change', onChange);
 }
