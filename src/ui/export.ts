@@ -12,6 +12,7 @@ import {
 import { type Photo, photoAspect, photoStatus } from '../pipeline/photos';
 import { formatDuration } from '../pipeline/timeline';
 import { state } from '../state';
+import { ProgressView } from './progress';
 
 /** 動画に入れる写真。読めなかった写真は入れない。人が見つからない写真は設定しだい。 */
 function exportablePhotos(includeNoPerson: boolean): Photo[] {
@@ -83,10 +84,7 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
       </label>
     </form>
     <p class="mono note" data-method></p>
-    <div class="progress" data-progress hidden>
-      <progress max="1" value="0"></progress>
-      <span class="mono" data-progress-text></span>
-    </div>
+    <div data-progress-slot></div>
     <div class="result" data-result hidden>
       <video playsinline controls muted loop data-video></video>
       <p class="mono note" data-result-info></p>
@@ -103,9 +101,8 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
   const form = $<HTMLFormElement>('[data-settings]');
   const summary = $<HTMLElement>('[data-summary]');
   const methodEl = $<HTMLElement>('[data-method]');
-  const progressBox = $<HTMLElement>('[data-progress]');
-  const progressBar = progressBox.querySelector('progress')!;
-  const progressText = $<HTMLElement>('[data-progress-text]');
+  const progress = new ProgressView();
+  $<HTMLElement>('[data-progress-slot]').replaceWith(progress.el);
   const resultBox = $<HTMLElement>('[data-result]');
   const video = $<HTMLVideoElement>('[data-video]');
   const resultInfo = $<HTMLElement>('[data-result-info]');
@@ -172,15 +169,14 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
     form.inert = true;
     exportBtn.hidden = true;
     cancelBtn.hidden = false;
-    progressBox.hidden = false;
-    progressBar.value = 0;
-    progressText.textContent = '準備中';
+    progress.busy('準備中');
+    progress.restart();
     try {
       result = await exportVideo(photos.map(toItem), s, method, {
         signal: abort.signal,
         onProgress: (done, total) => {
-          progressBar.value = done / total;
-          progressText.textContent = `${Math.floor((done / total) * 100)}%  ${done}/${total}`;
+          // 毎フレーム書き換えると重いので、10フレームごとと最後だけ
+          if (done % 10 === 0 || done === total) progress.set(done, total, '書き出し中');
         },
       });
       videoUrl = URL.createObjectURL(result.blob);
@@ -200,7 +196,7 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
       form.inert = false;
       exportBtn.hidden = false;
       cancelBtn.hidden = true;
-      progressBox.hidden = true;
+      progress.hide();
       refresh();
     }
   });

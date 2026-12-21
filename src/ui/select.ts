@@ -2,6 +2,7 @@ import { formatDate } from '../pipeline/date';
 import { makeThumbnail, resolveDate } from '../pipeline/load';
 import { type Photo, releasePhoto, sortPhotos } from '../pipeline/photos';
 import { state } from '../state';
+import { nextPaint, ProgressView } from './progress';
 import { frame } from './sheet';
 
 /** 同時に処理する写真の数。大きな写真を一度にたくさんデコードするとiPhoneでタブが落ちるので少なめ。 */
@@ -40,11 +41,15 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
   const clearBtn = $<HTMLButtonElement>('[data-clear]');
   const addLabel = $<HTMLLabelElement>('[data-add]');
   const nextRow = $<HTMLElement>('[data-next-row]');
+  const toolbar = $<HTMLElement>('.toolbar');
+  const progress = new ProgressView('progress-sticky');
+  toolbar.after(progress.el);
 
   const render = () => {
     const photos = state.photos;
     const has = photos.length > 0;
     const busy = loading !== null;
+    toolbar.hidden = !has;
     empty.hidden = has || busy;
     clearBtn.hidden = !has || busy;
     addLabel.hidden = !has || busy;
@@ -52,7 +57,7 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
     note.hidden = !photos.some((p) => p.dateSource === 'file');
 
     if (loading) {
-      summary.textContent = `読み込み中 ${loading.done}/${loading.total}`;
+      summary.textContent = '';
     } else if (has) {
       const first = formatDate(photos[0]!.date);
       const last = formatDate(photos[photos.length - 1]!.date);
@@ -71,6 +76,9 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
     if (images.length === 0) return;
     loading = { done: 0, total: images.length };
     render();
+    progress.restart();
+    progress.set(0, images.length, `読み込み中 0/${images.length}`);
+    await nextPaint();
 
     const queue = [...images];
     const added: Photo[] = [];
@@ -80,13 +88,15 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
         const thumb = await makeThumbnail(file);
         added.push({ id: nextId++, file, date, dateSource: source, thumb });
         loading!.done++;
-        summary.textContent = `読み込み中 ${loading!.done}/${loading!.total}`;
+        progress.set(loading!.done, loading!.total, `読み込み中 ${loading!.done}/${loading!.total}`);
+        await nextPaint();
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
     state.photos = sortPhotos([...state.photos, ...added]);
     loading = null;
+    progress.hide();
     render();
   };
 

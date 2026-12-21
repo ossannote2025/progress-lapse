@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -24,7 +24,8 @@ const CSP = [
   "style-src 'self'",
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
-  "connect-src 'self'",
+  // blob: は端末の中のデータ（読み込んだ WASM を MediaPipe に渡すため）。外へは出ない
+  "connect-src 'self' blob:",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -43,6 +44,21 @@ function csp(): Plugin {
   };
 }
 
+/**
+ * MediaPipe の WASM とモデルの大きさ（バイト）。読み込みの進み具合を出すために使う。
+ * GitHub Pages は圧縮して配信するので、Content-Length からは展開後の大きさがわからない。
+ */
+const mediapipeSize = (rel: string) => statSync(new URL(rel, import.meta.url)).size;
+const MEDIAPIPE_SIZES = {
+  'vision_wasm_internal.wasm': mediapipeSize(
+    './node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm',
+  ),
+  'vision_wasm_nosimd_internal.wasm': mediapipeSize(
+    './node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_nosimd_internal.wasm',
+  ),
+  'pose_landmarker_full.task': mediapipeSize('./public/mediapipe/pose_landmarker_full.task'),
+};
+
 // GitHub Pages では https://<ユーザー名>.github.io/progress-lapse/ で配信されるため、
 // base をリポジトリ名に合わせる。開発サーバーでは / のまま。
 export default defineConfig(({ command }) => ({
@@ -50,6 +66,7 @@ export default defineConfig(({ command }) => ({
   plugins: [csp()],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
+    __MEDIAPIPE_SIZES__: JSON.stringify(MEDIAPIPE_SIZES),
   },
   build: {
     target: 'es2022',
