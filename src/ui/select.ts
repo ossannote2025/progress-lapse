@@ -1,6 +1,7 @@
 import { formatDate } from '../pipeline/date';
 import { makeThumbnail, resolveDate } from '../pipeline/load';
 import { type Photo, releasePhoto, sortPhotos } from '../pipeline/photos';
+import { needsPoseDownload, preloadPoseAssets } from '../pipeline/pose';
 import { state } from '../state';
 import { nextPaint, ProgressView } from './progress';
 import { frame } from './sheet';
@@ -41,6 +42,9 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
       <p>写真はまだありません</p>
       <label class="btn">選ぶ<input type="file" accept="image/*" multiple class="visually-hidden" /></label>
     </div>
+    <p class="data-note" data-download-note hidden>
+      写真を選ぶと、解析用データ（最大約20MB）をダウンロードします。Wi-Fiでの利用をおすすめします。端末に保存するので、通常は初回だけです。写真は送信しません。
+    </p>
     <p class="mono note" data-note hidden>＊ 撮影日時が読めず、ファイルの日付で代用</p>
     <ol class="sheet" data-sheet></ol>
     <div class="next" data-next-row>
@@ -89,6 +93,8 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
   const addFiles = async (files: File[]) => {
     const images = files.filter((f) => f.type.startsWith('image/') || f.type === '');
     if (images.length === 0) return;
+    // 写真を読み込んでいる間に、「合わせる」で使うデータを裏で読んでおく
+    preloadPoseAssets();
     loading = { done: 0, total: images.length };
     render();
     progress.restart();
@@ -136,6 +142,11 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
   $<HTMLButtonElement>('[data-next]').addEventListener('click', opts.onNext);
 
   render();
+  if (state.photos.length === 0) {
+    needsPoseDownload()
+      .then((needed) => ($<HTMLElement>('[data-download-note]').hidden = !needed))
+      .catch(() => {});
+  }
 
   return () => root.removeEventListener('change', onChange);
 }

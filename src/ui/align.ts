@@ -139,16 +139,16 @@ export function mountAlign(
       return;
     }
     renderSummary();
-    progress.busy('姿勢推定のモデルを準備中');
+    progress.busy('解析の準備中');
     let delegate: string;
     try {
       delegate = (
         await loadPoseLandmarker((p) => {
           if (p.phase === 'download') {
-            // 初回だけ約20MBを読み込む（2回目からはブラウザのキャッシュ）
-            progress.set(p.loaded, p.total, 'モデルを読み込み中', `${formatMB(p.loaded)} / ${formatMB(p.total)}`);
+            // 初回だけ約20MBを読み込む（2回目からは端末に保存したものを使う）
+            progress.set(p.loaded, p.total, '解析用データを受信中', `${formatMB(p.loaded)} / ${formatMB(p.total)}`);
           } else {
-            progress.busy('モデルを準備中');
+            progress.busy('解析の準備中');
           }
         })
       ).delegate;
@@ -156,7 +156,7 @@ export function mountAlign(
       console.error(e);
       progress.hide();
       errorEl.hidden = false;
-      errorEl.textContent = '姿勢推定のモデルを読み込めませんでした。ページを再読み込みしてください。';
+      errorEl.textContent = '解析用データを読み込めませんでした。通信状態を確認して、ページを再読み込みしてください。';
       return;
     }
     // 1枚ずつ順に処理する（大きな写真を同時にデコードしない）

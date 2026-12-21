@@ -1,4 +1,5 @@
-import { readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -58,18 +59,22 @@ function csp(): Plugin {
 }
 
 /**
- * MediaPipe の WASM とモデルの大きさ（バイト）。読み込みの進み具合を出すために使う。
+ * MediaPipe の WASM とモデルの大きさ（バイト）と中身のハッシュ。
+ * 大きさは読み込みの進み具合を出すため、ハッシュは端末に保存したデータが古くないかを見分けるために使う。
  * GitHub Pages は圧縮して配信するので、Content-Length からは展開後の大きさがわからない。
  */
-const mediapipeSize = (rel: string) => statSync(new URL(rel, import.meta.url)).size;
-const MEDIAPIPE_SIZES = {
-  'vision_wasm_internal.wasm': mediapipeSize(
+const mediapipeFile = (rel: string) => {
+  const data = readFileSync(new URL(rel, import.meta.url));
+  return { size: data.byteLength, hash: createHash('sha256').update(data).digest('hex').slice(0, 12) };
+};
+const MEDIAPIPE_FILES = {
+  'vision_wasm_internal.wasm': mediapipeFile(
     './node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm',
   ),
-  'vision_wasm_nosimd_internal.wasm': mediapipeSize(
+  'vision_wasm_nosimd_internal.wasm': mediapipeFile(
     './node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_nosimd_internal.wasm',
   ),
-  'pose_landmarker_full.task': mediapipeSize('./public/mediapipe/pose_landmarker_full.task'),
+  'pose_landmarker_full.task': mediapipeFile('./public/mediapipe/pose_landmarker_full.task'),
 };
 
 // GitHub Pages では https://<ユーザー名>.github.io/progress-lapse/ で配信されるため、
@@ -80,7 +85,7 @@ export default defineConfig(({ command }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
     __BUILD_INFO__: JSON.stringify(buildInfo),
-    __MEDIAPIPE_SIZES__: JSON.stringify(MEDIAPIPE_SIZES),
+    __MEDIAPIPE_FILES__: JSON.stringify(MEDIAPIPE_FILES),
   },
   build: {
     target: 'es2022',
