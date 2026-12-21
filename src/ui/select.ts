@@ -10,6 +10,21 @@ const CONCURRENCY = 2;
 
 let nextId = 0;
 
+/**
+ * file input を新しい要素に取り替える。
+ * input.value = '' で空にして使い回すと、iPhone Safari で「クリアしてからもう一度選ぶ」と
+ * 写真が入らないことがあったため、選ぶたびに新しい input にする（同じ写真を選び直しても change が起きる）。
+ * 要実機確認：iPhone Safari で 選ぶ → クリア → 選ぶ（同じ写真・違う写真の両方）で一覧に出ること。
+ */
+function freshInput(old: HTMLInputElement): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = old.accept;
+  input.multiple = old.multiple;
+  input.className = old.className;
+  old.replaceWith(input);
+}
+
 /** 「選ぶ」画面。写真を選んで撮影日時順に並べ、コマ一覧を表示する。 */
 export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): void {
   let loading: { done: number; total: number } | null = null;
@@ -104,13 +119,14 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): vo
     const input = e.target;
     if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
     const files = Array.from(input.files ?? []);
-    input.value = ''; // 同じ写真をもう一度選んでも change が起きるように
+    freshInput(input);
     void addFiles(files);
   });
 
   clearBtn.addEventListener('click', () => {
     for (const p of state.photos) releasePhoto(p);
     state.photos = [];
+    root.querySelectorAll<HTMLInputElement>('input[type=file]').forEach(freshInput);
     render();
   });
 
