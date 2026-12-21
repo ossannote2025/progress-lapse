@@ -19,6 +19,7 @@ app.innerHTML = `
     <main class="stage" data-stage></main>
     <footer class="foot">
       <span class="mono">写真は端末の外に送信されません</span>
+      <span class="mono">更新 ${__BUILD_INFO__}</span>
     </footer>
   </div>
 `;

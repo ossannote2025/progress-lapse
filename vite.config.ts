@@ -5,10 +5,23 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
   version: string;
 };
 
-// iPhoneで「いま見ているのがどのコミットの版か」を確かめられるように、
-// GitHub Actions のビルドではコミットの短いハッシュを付ける。
-const sha = process.env.GITHUB_SHA?.slice(0, 7);
-const appVersion = sha ? `${pkg.version}+${sha}` : `${pkg.version}-dev`;
+// iPhoneで「アプリが新しくなったか」を見分けられるように、GitHub Actions のビルドでは
+// バージョンの末尾を実行番号にする（デプロイのたびに自動で増える）。
+// 上2けた（メジャー・マイナー）は package.json の version で決める。
+const runNumber = process.env.GITHUB_RUN_NUMBER;
+const appVersion = runNumber
+  ? `${pkg.version.split('.').slice(0, 2).join('.')}.${runNumber}`
+  : `${pkg.version}-dev`;
+
+// 画面の一番下に出す更新日時（日本時間）とコミットの短いハッシュ。例：2026.12.20 09:05 a1b2c3d
+const jst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString();
+const buildInfo = [
+  jst.slice(0, 10).replaceAll('-', '.'),
+  jst.slice(11, 16),
+  process.env.GITHUB_SHA?.slice(0, 7),
+]
+  .filter(Boolean)
+  .join(' ');
 
 /**
  * 本番ビルドにだけ Content-Security-Policy を入れる。
@@ -66,6 +79,7 @@ export default defineConfig(({ command }) => ({
   plugins: [csp()],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
+    __BUILD_INFO__: JSON.stringify(buildInfo),
     __MEDIAPIPE_SIZES__: JSON.stringify(MEDIAPIPE_SIZES),
   },
   build: {
