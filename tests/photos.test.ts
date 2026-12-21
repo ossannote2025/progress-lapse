@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureDateFromMillis, dateSortKey, formatDate } from '../src/pipeline/date';
-import { sortPhotos } from '../src/pipeline/photos';
+import { photoStatus, sortPhotos } from '../src/pipeline/photos';
 
 const D = (y: number, mo: number, d: number, h = 0) => ({
   year: y, month: mo, day: d, hour: h, minute: 0, second: 0,
@@ -41,5 +41,33 @@ describe('sortPhotos', () => {
       p(4, D(2025, 6, 1), 10),
     ]);
     expect(sorted.map((x) => x.id)).toEqual([1, 3, 4, 2, 0]);
+  });
+});
+
+describe('photoStatus', () => {
+  const torso = null;
+  const t = { a: 1, b: 0, tx: 0, ty: 0 };
+  it('判定の優先順位', () => {
+    expect(photoStatus({})).toBe('pending');
+    expect(photoStatus({ pose: null })).toBe('error');
+    expect(photoStatus({ pose: { status: 'none', torso, poseCount: 0 } })).toBe('none');
+    expect(
+      photoStatus({
+        pose: { status: 'ok', torso, poseCount: 1 },
+        align: { transform: t, source: 'auto', suspicious: false },
+      }),
+    ).toBe('ok');
+    expect(
+      photoStatus({
+        pose: { status: 'ok', torso, poseCount: 1 },
+        align: { transform: t, source: 'auto', suspicious: true },
+      }),
+    ).toBe('review');
+    expect(
+      photoStatus({
+        pose: { status: 'review', torso, poseCount: 1 },
+        align: { transform: t, source: 'auto', suspicious: false },
+      }),
+    ).toBe('review');
   });
 });
