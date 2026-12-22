@@ -6,7 +6,7 @@ import { detectTorso, loadPoseLandmarker } from '../pipeline/pose';
 import { drawAligned, outputCanvas, renderAlignedPreview } from '../pipeline/render';
 import type { PoseResult, TorsoPoint } from '../pipeline/torso';
 import { formatMB } from '../pipeline/eta';
-import { state } from '../state';
+import { removePhoto, state } from '../state';
 import { nextPaint, ProgressView } from './progress';
 import {
   alignedOverlay,
@@ -73,7 +73,10 @@ export function mountAlign(
       <div class="detail-body">
         <div class="mono detail-head" data-detail-head></div>
         <table class="mono detail-table" data-detail-table></table>
-        <form method="dialog"><button class="btn btn-sm">閉じる</button></form>
+        <form method="dialog" class="detail-actions">
+          <button class="btn btn-sm btn-remove" type="button" data-remove>この1枚を外す</button>
+          <button class="btn btn-sm">閉じる</button>
+        </form>
       </div>
     </dialog>
     <dialog class="detail player" data-player>
@@ -167,6 +170,12 @@ export function mountAlign(
     await nextPaint();
     for (const p of todo) {
       if (disposed) return;
+      // 解析を待つ間に外された写真は飛ばす
+      if (!state.photos.includes(p)) {
+        n++;
+        progress.set(n, todo.length, label());
+        continue;
+      }
       const canvas = await decodeScaled(p.file, ANALYSIS_LONG_SIDE);
       if (!canvas) {
         p.pose = null;
@@ -184,10 +193,10 @@ export function mountAlign(
           releaseCanvas(canvas);
         }
       }
-      if (disposed) {
+      if (disposed || !state.photos.includes(p)) {
         if (p.preview) URL.revokeObjectURL(p.preview);
         p.preview = undefined;
-        return;
+        if (disposed) return;
       }
       updateFrame(p);
       n++;
@@ -209,7 +218,10 @@ export function mountAlign(
     if (p) void openDetail(p);
   });
 
+  let detailId: number | null = null;
+
   const openDetail = async (p: Photo) => {
+    detailId = p.id;
     const index = state.photos.indexOf(p);
     const pic = $<HTMLElement>('[data-detail-pic]');
     const head = $<HTMLElement>('[data-detail-head]');
@@ -289,7 +301,15 @@ export function mountAlign(
     }
   };
 
+  $<HTMLButtonElement>('[data-remove]').addEventListener('click', () => {
+    if (detailId !== null) removePhoto(detailId);
+    dialog.close();
+    renderSheet();
+    renderSummary();
+  });
+
   dialog.addEventListener('close', () => {
+    detailId = null;
     const c = dialog.querySelector('canvas');
     if (c) releaseCanvas(c);
     $<HTMLElement>('[data-detail-pic]').replaceChildren();

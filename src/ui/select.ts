@@ -1,10 +1,13 @@
 import { formatDate } from '../pipeline/date';
-import { makeThumbnail, resolveDate } from '../pipeline/load';
+import { decodeScaled, makeThumbnail, releaseCanvas, resolveDate } from '../pipeline/load';
 import { type Photo, releasePhoto, sortPhotos } from '../pipeline/photos';
 import { needsPoseDownload, preloadPoseAssets } from '../pipeline/pose';
-import { state } from '../state';
+import { removePhoto, state } from '../state';
 import { nextPaint, ProgressView } from './progress';
-import { frame } from './sheet';
+import { frame, frameDate, frameNumber } from './sheet';
+
+/** 拡大表示で写真をデコードする長辺 */
+const DETAIL_LONG_SIDE = 1080;
 
 /** 同時に処理する写真の数。大きな写真を一度にたくさんデコードするとiPhoneでタブが落ちるので少なめ。 */
 const CONCURRENCY = 2;
@@ -50,6 +53,16 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     <div class="next" data-next-row>
       <button class="btn" type="button" data-next>合わせる</button>
     </div>
+    <dialog class="detail" data-detail>
+      <div class="detail-pic" data-detail-pic></div>
+      <div class="detail-body">
+        <div class="mono detail-head" data-detail-head></div>
+        <form method="dialog" class="detail-actions">
+          <button class="btn btn-sm btn-remove" type="button" data-remove>この1枚を外す</button>
+          <button class="btn btn-sm">閉じる</button>
+        </form>
+      </div>
+    </dialog>
   `;
 
   const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
@@ -140,6 +153,48 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
   });
 
   $<HTMLButtonElement>('[data-next]').addEventListener('click', opts.onNext);
+
+  // ---- 拡大表示（間違えて入れた写真を1枚だけ外す） ----
+
+  const dialog = $<HTMLDialogElement>('[data-detail]');
+  const detailPic = $<HTMLElement>('[data-detail-pic]');
+  let detailId: number | null = null;
+
+  const openDetail = async (p: Photo) => {
+    detailId = p.id;
+    $<HTMLElement>('[data-detail-head]').textContent =
+      `${frameNumber(state.photos.indexOf(p))}  ${frameDate(p)}`;
+    detailPic.replaceChildren();
+    dialog.showModal();
+    const canvas = await decodeScaled(p.file, DETAIL_LONG_SIDE);
+    if (!canvas) return;
+    if (!dialog.open || detailId !== p.id) {
+      releaseCanvas(canvas);
+      return;
+    }
+    canvas.className = 'detail-canvas';
+    detailPic.append(canvas);
+  };
+
+  sheet.addEventListener('click', (e) => {
+    if (loading) return;
+    const li = (e.target as Element).closest<HTMLLIElement>('.frame');
+    const p = li && state.photos.find((q) => String(q.id) === li.dataset.id);
+    if (p) void openDetail(p);
+  });
+
+  $<HTMLButtonElement>('[data-remove]').addEventListener('click', () => {
+    if (detailId !== null) removePhoto(detailId);
+    dialog.close();
+    render();
+  });
+
+  dialog.addEventListener('close', () => {
+    detailId = null;
+    const c = detailPic.querySelector('canvas');
+    if (c) releaseCanvas(c);
+    detailPic.replaceChildren();
+  });
 
   render();
   if (state.photos.length === 0) {
