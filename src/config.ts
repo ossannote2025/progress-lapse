@@ -15,11 +15,12 @@ export const OUTPUT_HEIGHT = 1440;
 
 /**
  * 位置合わせの基準の配置（出力キャンバス上の px）。
- * どの写真も、肩の中点と腰の中点がここに来るように拡大縮小・回転・平行移動する。
- * 胴の長さ（2点の距離）がそろうので、肩幅などの変化はそのまま映る。
+ * どの写真も、体の中心線（肩の中点と腰の中点を通る線）が縦にまっすぐになり、
+ * 頭（両耳の中点の高さ）と腰の中点がここに来るように拡大縮小・回転・平行移動する。
+ * 肩幅や腰幅は体型で変わるので基準にしない（変化はそのまま映る）。
  * 縦の位置は、頭から腰下までの 3:4 の写真で上下に黒い余白が出にくいように決めている。
  */
-export const TARGET_SHOULDER_MID = { x: 540, y: 800 } as const;
+export const TARGET_HEAD = { x: 540, y: 607 } as const;
 export const TARGET_HIP_MID = { x: 540, y: 1260 } as const;
 
 /**
@@ -28,6 +29,14 @@ export const TARGET_HIP_MID = { x: 540, y: 1260 } as const;
  */
 export const MAX_TORSO_TILT_DEG = 30;
 export const MIN_TORSO_LENGTH = 0.05; // 画像の高さに対する割合
+
+/**
+ * 「頭〜腰」の長さが「肩〜腰」の何倍か。頭が写っていない・隠れている写真で、頭の高さを見積もるのに使う。
+ * ほかの写真から本人の値がわかるときはそちらを使い、この値は1枚もわからないときだけ使う。
+ */
+export const DEFAULT_HEAD_RATIO = 1.42;
+/** この範囲を外れたら、頭の検出を間違えているとみなす */
+export const HEAD_RATIO_RANGE = [1.15, 1.9] as const;
 
 /** 書き出し・拡大表示で写真をデコードするときの長辺の上限（iPhone のメモリ対策） */
 export const MAX_SOURCE_LONG_SIDE = 2048;

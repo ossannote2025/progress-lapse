@@ -22,24 +22,24 @@ export interface Photo {
   pose?: PoseResult | null;
   /** 位置合わせの結果。まだなら undefined */
   align?: AlignState;
-  /** 位置合わせ後の小さなプレビュー（object URL）。まだなら undefined */
-  preview?: string | null;
+  /** 手動で直した位置。あれば自動の結果より優先する */
+  manual?: Similarity;
 }
 
 export interface AlignState {
   /** 写真（高さを1とした単位）→ 出力キャンバス（px）の相似変換 */
   transform: Similarity;
-  /** auto：胴の4点から計算 / fallback：胴が取れず、写真全体を収めただけ */
-  source: 'auto' | 'fallback';
-  /** 自動の結果が怪しい（傾きが大きい・胴が小さい） */
+  /** auto：頭と胴から計算 / fallback：胴が取れず、写真全体を収めただけ / manual：手動で直した */
+  source: 'auto' | 'fallback' | 'manual';
+  /** 自動の結果が怪しい（傾きが大きい・胴が小さい・頭が見えない） */
   suspicious: boolean;
-  tiltDeg?: number;
 }
 
 export type PhotoStatus = 'pending' | 'ok' | 'review' | 'none' | 'error';
 
 /** 一覧に出す判定。 */
 export function photoStatus(p: Pick<Photo, 'pose' | 'align'>): PhotoStatus {
+  if (p.align?.source === 'manual') return 'ok';
   if (p.pose === undefined) return 'pending';
   if (p.pose === null) return 'error';
   if (p.pose.status === 'none' || p.align?.source === 'fallback') return 'none';
@@ -55,7 +55,6 @@ export function photoAspect(p: Pick<Photo, 'thumb'>): number | null {
 /** 写真に付いている object URL をすべて解放する。 */
 export function releasePhoto(p: Photo): void {
   if (p.thumb) URL.revokeObjectURL(p.thumb.url);
-  if (p.preview) URL.revokeObjectURL(p.preview);
 }
 
 /**

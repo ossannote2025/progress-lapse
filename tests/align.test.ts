@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { TARGET_HIP_MID, TARGET_SHOULDER_MID } from '../src/config';
+import { DEFAULT_HEAD_RATIO, TARGET_HEAD, TARGET_HIP_MID } from '../src/config';
 import {
-  alignTorso,
+  adjustSimilarity,
+  alignBody,
   applySimilarity,
   canvasMatrix,
   containTransform,
@@ -12,7 +13,8 @@ import {
   sourceLongSideFor,
   type Vec,
 } from '../src/pipeline/align';
-import type { Torso } from '../src/pipeline/torso';
+import { alignAll, personalHeadRatio } from '../src/pipeline/autoalign';
+import type { Torso, TorsoPoint } from '../src/pipeline/torso';
 
 const make = (scale: number, deg: number, tx: number, ty: number): Similarity => {
   const r = (deg * Math.PI) / 180;
@@ -112,62 +114,123 @@ function torso(
   };
 }
 
-describe('alignTorso', () => {
+/** 中心線の上で、腰から「肩〜腰の ratio 倍」の高さに頭を置く。off は中心線からの横ずれ（高さ1の単位）。 */
+function headOf(t: Torso, aspect: number, ratio: number, off = 0): TorsoPoint {
+  const s = { x: ((t.shoulderLeft.x + t.shoulderRight.x) / 2) * aspect, y: t.shoulderLeft.y };
+  const h = { x: ((t.hipLeft.x + t.hipRight.x) / 2) * aspect, y: t.hipLeft.y };
+  const v = { x: s.x - h.x, y: s.y - h.y };
+  const len = Math.hypot(v.x, v.y);
+  return {
+    x: (h.x + v.x * ratio + (-v.y / len) * off) / aspect,
+    y: h.y + v.y * ratio + (v.x / len) * off,
+    visibility: 1,
+  };
+}
+
+describe('alignBody', () => {
   const aspect = 0.75; // 3:4 の縦長写真
+  const unit = (p: Vec, a = aspect): Vec => ({ x: p.x * a, y: p.y });
+  const hipOf = (t: Torso) => unit({ x: (t.hipLeft.x + t.hipRight.x) / 2, y: t.hipLeft.y });
 
-  const mids = (t: Torso) => ({
-    s: { x: ((t.shoulderLeft.x + t.shoulderRight.x) / 2) * aspect, y: t.shoulderLeft.y },
-    h: { x: ((t.hipLeft.x + t.hipRight.x) / 2) * aspect, y: t.hipLeft.y },
-  });
-
-  it('肩の中点・腰の中点が基準の位置に来る', () => {
-    const t = torso(0.45, 0.45, 0.25);
-    const r = alignTorso(t, aspect)!;
-    const { s, h } = mids(t);
-    expectVec(applySimilarity(r.transform, s), TARGET_SHOULDER_MID);
-    expectVec(applySimilarity(r.transform, h), TARGET_HIP_MID);
-    expect(r.suspicious).toBe(false);
-    expect(r.tiltDeg).toBeCloseTo(0, 6);
-  });
-
-  it('立ち位置・距離・傾きが違っても、胴の軸は同じ位置にそろう', () => {
-    for (const [cx, cy, len, tilt] of [
-      [0.3, 0.5, 0.2, 8],
-      [0.6, 0.4, 0.35, -12],
-      [0.5, 0.55, 0.15, 3],
+  it('立ち位置・距離・傾きが違っても、頭と腰が同じ位置にそろう', () => {
+    for (const [cx, cy, len, tilt, ratio] of [
+      [0.45, 0.5, 0.25, 0, 1.4],
+      [0.4, 0.55, 0.2, 8, 1.5],
+      [0.6, 0.6, 0.3, -12, 1.35],
     ] as const) {
       const t = torso(cx, cy, len, tilt);
-      const r = alignTorso(t, aspect)!;
-      const { s, h } = mids(t);
-      expectVec(applySimilarity(r.transform, s), TARGET_SHOULDER_MID);
-      expectVec(applySimilarity(r.transform, h), TARGET_HIP_MID);
+      const head = headOf(t, aspect, ratio);
+      const r = alignBody(t, head, aspect)!;
+      expectVec(applySimilarity(r.transform, unit(head)), TARGET_HEAD);
+      expectVec(applySimilarity(r.transform, hipOf(t)), TARGET_HIP_MID);
       expect(r.tiltDeg).toBeCloseTo(tilt, 6);
+      expect(r.suspicious).toBe(false);
     }
   });
 
-  it('肩幅が変わっても拡大率は変わらない（変化が打ち消されない）', () => {
-    const narrow = alignTorso(torso(0.5, 0.5, 0.25, 0, 0.25), aspect)!;
-    const wide = alignTorso(torso(0.5, 0.5, 0.25, 0, 0.4), aspect)!;
-    expect(similarityScale(wide.transform)).toBeCloseTo(similarityScale(narrow.transform), 6);
+  it('肩幅・腰幅が変わっても、変換は変わらない（変化が打ち消されない）', () => {
+    const narrow = torso(0.5, 0.5, 0.25, 0, 0.25);
+    const wide = torso(0.5, 0.5, 0.25, 0, 0.4);
+    const head = headOf(narrow, aspect, 1.4);
+    const a = alignBody(narrow, head, aspect)!.transform;
+    const b = alignBody(wide, head, aspect)!.transform;
+    for (const k of ['a', 'b', 'tx', 'ty'] as const) expect(b[k]).toBeCloseTo(a[k], 6);
   });
 
-  it('縦横比を考えて計算する（横長の写真で胴の傾きを取り違えない）', () => {
-    // 横長 4:3 の写真で、正規化座標では斜めに見えても実際はまっすぐな胴
+  it('首をかしげて頭が横にずれても、体は傾かず大きさも変わらない', () => {
+    const t = torso(0.5, 0.5, 0.25, 5);
+    const a = alignBody(t, headOf(t, aspect, 1.4), aspect)!.transform;
+    const b = alignBody(t, headOf(t, aspect, 1.4, 0.04), aspect)!.transform;
+    for (const k of ['a', 'b', 'tx', 'ty'] as const) expect(b[k]).toBeCloseTo(a[k], 6);
+  });
+
+  it('頭が使えないときは比から見積もり、要確認にする', () => {
+    const t = torso(0.5, 0.5, 0.25);
+    const good = headOf(t, aspect, 1.5);
+    const expected = alignBody(t, good, aspect)!.transform;
+    for (const bad of [
+      null,
+      undefined,
+      { ...good, visibility: 0.2 },
+      { ...good, y: -0.1 },
+      headOf(t, aspect, 0.8),
+    ]) {
+      const r = alignBody(t, bad, aspect, 1.5)!;
+      expect(r.suspicious).toBe(true);
+      expect(similarityScale(r.transform)).toBeCloseTo(similarityScale(expected), 6);
+    }
+  });
+
+  it('縦横比を考えて計算する（横長の写真で傾きを取り違えない）', () => {
     const wideAspect = 4 / 3;
-    const r = alignTorso(torso(0.5, 0.5, 0.3, 0, 0.3, wideAspect), wideAspect)!;
-    expect(r.tiltDeg).toBeCloseTo(0, 6);
-    expect(similarityRotationDeg(r.transform)).toBeCloseTo(0, 6);
+    const t = torso(0.5, 0.6, 0.3, 10, 0.3, wideAspect);
+    const r = alignBody(t, headOf(t, wideAspect, 1.4), wideAspect)!;
+    expect(r.tiltDeg).toBeCloseTo(10, 6);
+    expect(similarityRotationDeg(r.transform)).toBeCloseTo(-10, 6);
   });
 
-  it('上下逆さまの写真は180度回して合わせる（そのうえで要確認）', () => {
-    const r = alignTorso(torso(0.5, 0.5, 0.25, 180), aspect)!;
-    expect(Math.abs(similarityRotationDeg(r.transform))).toBeCloseTo(180, 6);
-    expect(r.suspicious).toBe(true);
+  it('上下逆さま・傾きすぎ・小さすぎは要確認', () => {
+    for (const t of [torso(0.5, 0.5, 0.25, 180), torso(0.5, 0.5, 0.25, 40), torso(0.5, 0.5, 0.03)]) {
+      expect(alignBody(t, headOf(t, aspect, 1.4), aspect)!.suspicious).toBe(true);
+    }
+  });
+});
+
+describe('adjustSimilarity', () => {
+  it('中心の点は動かず、大きさと傾きだけが変わる', () => {
+    const t = make(1200, 5, 100, 50);
+    const p = { x: 0.4, y: 0.6 };
+    const pivot = applySimilarity(t, p);
+    const r = adjustSimilarity(t, pivot, { scale: 1.5, deg: 10 });
+    expectVec(applySimilarity(r, p), pivot);
+    expect(similarityScale(r)).toBeCloseTo(1800, 6);
+    expect(similarityRotationDeg(r)).toBeCloseTo(15, 6);
+  });
+  it('移動だけなら、大きさと傾きは変わらない', () => {
+    const t = make(1200, 5, 100, 50);
+    expect(adjustSimilarity(t, { x: 540, y: 900 }, { dx: 30, dy: -20 })).toEqual({ ...t, tx: 130, ty: 30 });
+  });
+});
+
+describe('alignAll', () => {
+  const thumb = { url: '', width: 270, height: 360 };
+  const photo = (ratio: number | null, manual?: Similarity) => {
+    const t = torso(0.5, 0.5, 0.25);
+    const head = ratio === null ? null : headOf(t, 0.75, ratio);
+    return { thumb, manual, pose: { status: 'ok' as const, torso: t, head, poseCount: 1 } };
+  };
+
+  it('頭が見えない写真は、本人のほかの写真の比（中央値）で合わせる', () => {
+    expect(personalHeadRatio([photo(1.3), photo(1.5), photo(1.35), photo(null)])).toBeCloseTo(1.35, 6);
+    expect(personalHeadRatio([photo(null)])).toBe(DEFAULT_HEAD_RATIO);
   });
 
-  it('傾きが大きすぎる・胴が小さすぎるときは要確認', () => {
-    expect(alignTorso(torso(0.5, 0.5, 0.25, 40), aspect)!.suspicious).toBe(true);
-    expect(alignTorso(torso(0.5, 0.5, 0.03), aspect)!.suspicious).toBe(true);
+  it('手動で直した写真は手動の結果を使い、要確認にしない', () => {
+    const manual = make(1000, 3, 1, 2);
+    const ps: Parameters<typeof alignAll>[0] = [photo(1.4), photo(null, manual)];
+    alignAll(ps);
+    expect(ps[0]!.align!.source).toBe('auto');
+    expect(ps[1]!.align).toEqual({ transform: manual, source: 'manual', suspicious: false });
   });
 });
 

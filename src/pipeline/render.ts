@@ -30,18 +30,3 @@ export function outputCanvas(outScale = 1): HTMLCanvasElement {
   c.height = Math.round(OUTPUT_HEIGHT * outScale);
   return c;
 }
-
-/** 位置合わせ後の小さなプレビューを JPEG の object URL で返す。 */
-export async function renderAlignedPreview(
-  source: HTMLCanvasElement,
-  t: Similarity,
-  outScale: number,
-): Promise<string | null> {
-  const c = outputCanvas(outScale);
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-  drawAligned(ctx, source, source.height, t, outScale);
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.85));
-  c.width = c.height = 0;
-  return blob ? URL.createObjectURL(blob) : null;
-}

@@ -59,6 +59,21 @@ function csp(): Plugin {
 }
 
 /**
+ * フォントの CSS から woff（旧形式）への参照を外し、woff2 だけを配信する。
+ * フォントファイルそのものは npm パッケージのまま変えない（OFL-1.1 の Reserved Font Name のため）。
+ */
+function woff2Only(): Plugin {
+  return {
+    name: 'progress-lapse-woff2-only',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/@fontsource\/.*\.css/.test(id)) return;
+      return { code: code.replace(/,\s*url\([^)]*\.woff\)\s*format\((['"])woff\1\)/g, ''), map: null };
+    },
+  };
+}
+
+/**
  * MediaPipe の WASM とモデルの大きさ（バイト）と中身のハッシュ。
  * 大きさは読み込みの進み具合を出すため、ハッシュは端末に保存したデータが古くないかを見分けるために使う。
  * GitHub Pages は圧縮して配信するので、Content-Length からは展開後の大きさがわからない。
@@ -81,7 +96,7 @@ const MEDIAPIPE_FILES = {
 // base をリポジトリ名に合わせる。開発サーバーでは / のまま。
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/progress-lapse/' : '/',
-  plugins: [csp()],
+  plugins: [csp(), woff2Only()],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
     __BUILD_INFO__: JSON.stringify(buildInfo),
@@ -89,6 +104,8 @@ export default defineConfig(({ command }) => ({
   },
   build: {
     target: 'es2022',
+    // 小さなフォントを data: にすると CSP（default-src 'self'）で止まるので、ファイルのまま配信する
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     rolldownOptions: {
       // 依存ライブラリのライセンス表記（/*! ... */）を配布物に残す。
       // mediabunny（MPL-2.0）はファイルごとにライセンスの告知が必要なため

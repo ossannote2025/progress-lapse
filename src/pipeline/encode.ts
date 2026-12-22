@@ -142,7 +142,7 @@ class FrameCache {
   }
 }
 
-const DATE_FONT = '500 52px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const DATE_FONT = '600 52px "IBM Plex Sans JP", sans-serif';
 
 /** 1フレーム分を描く（下の写真 → フェード中なら上の写真 → 日付）。 */
 function compose(
@@ -167,7 +167,7 @@ function compose(
     ctx.textBaseline = 'alphabetic';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
     ctx.shadowBlur = 12;
-    ctx.fillStyle = '#ece6dc';
+    ctx.fillStyle = '#fff';
     ctx.fillText(items[i]!.dateLabel, OUTPUT_WIDTH - 64, OUTPUT_HEIGHT - 96);
     ctx.restore();
   }
@@ -181,6 +181,8 @@ export async function exportVideo(
   cb: ExportCallbacks = {},
 ): Promise<ExportResult> {
   if (items.length === 0) throw new Error('写真がありません');
+  // キャンバスは Web フォントの読み込みを待たないので、描く前に読み込んでおく（失敗したら標準のフォント）
+  if (settings.showDate) await document.fonts.load(DATE_FONT, '0123456789.').catch(() => {});
   const tl = makeTimeline(items.length, settings);
   const canvas = outputCanvas(1);
   const ctx = canvas.getContext('2d', { alpha: false })!;

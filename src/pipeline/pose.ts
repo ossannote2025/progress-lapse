@@ -67,7 +67,7 @@ async function fetchAssets(): Promise<Assets> {
   return { fileset, wasm, model };
 }
 
-/** ダウンロードを1回だけ行う（先読みと「合わせる」で共有する）。失敗したら次に呼ばれたときにやり直す。 */
+/** ダウンロードを1回だけ行う（先読みと位置合わせで共有する）。失敗したら次に呼ばれたときにやり直す。 */
 function loadAssets(): Promise<Assets> {
   assets ??= fetchAssets().catch((e) => {
     assets = null;
@@ -76,7 +76,7 @@ function loadAssets(): Promise<Assets> {
   return assets;
 }
 
-/** 解析用データを裏で先に読んでおく。失敗しても「合わせる」でやり直すので、ここでは無視する。 */
+/** 解析用データを裏で先に読んでおく。失敗しても位置合わせでやり直すので、ここでは無視する。 */
 export function preloadPoseAssets(): void {
   if (!landmarker) loadAssets().catch(() => {});
 }
@@ -145,7 +145,7 @@ export function loadPoseLandmarker(
   return landmarker;
 }
 
-/** 縮小済みの画像（キャンバス）から胴の4点を取る。 */
+/** 縮小済みの画像（キャンバス）から頭と胴の位置を取る。 */
 export async function detectTorso(image: HTMLCanvasElement): Promise<PoseResult> {
   const { lm } = await loadPoseLandmarker();
   const result = lm.detect(image);

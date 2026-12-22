@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluatePoses, extractTorso, type Landmark, LM, pickLargestPose } from '../src/pipeline/torso';
+import { evaluatePoses, extractHead, extractTorso, type Landmark, LM, pickLargestPose } from '../src/pipeline/torso';
 
 /** 33点すべてを中心付近に置き、指定した点だけ上書きした人を作る。 */
 function person(
@@ -49,6 +49,19 @@ describe('extractTorso', () => {
   });
   it('点が足りなければ null', () => {
     expect(extractTorso(person({ x: 0.5, y: 0.5 }, 0.8).slice(0, 20))).toBeNull();
+  });
+});
+
+describe('extractHead', () => {
+  it('両耳の中点。片耳が隠れていても、見えている方の visibility を使う', () => {
+    const lms = person({ x: 0.5, y: 0.5 }, 0.8, {
+      [LM.leftEar]: { x: 0.54, y: 0.2, visibility: 0.9 },
+      [LM.rightEar]: { x: 0.46, y: 0.22, visibility: 0.1 },
+    });
+    const h = extractHead(lms)!;
+    expect(h.x).toBeCloseTo(0.5);
+    expect(h.y).toBeCloseTo(0.21);
+    expect(h.visibility).toBe(0.9);
   });
 });
 
