@@ -3,9 +3,9 @@
  *
  * - 基本は WebCodecs の VideoEncoder（H.264）＋ MP4 マルチプレクサ（mediabunny）。
  *   フレームを1枚ずつ描いてエンコーダーに渡すので、実時間より速く書き出せる。
- * - VideoEncoder が使えない、または H.264 1080×1920 の設定が通らない環境では、
+ * - VideoEncoder が使えない、または H.264 1080×1440 の設定が通らない環境では、
  *   canvas.captureStream() ＋ MediaRecorder にフォールバックする（実時間かかる）。
- * - 写真は使う直前に1枚ずつデコードして 1080×1920 に描き、使い終わったら解放する。
+ * - 写真は使う直前に1枚ずつデコードして 1080×1440 に描き、使い終わったら解放する。
  *   クロスフェードのため、同時に持つのは最大2枚分。
  */
 import { BufferTarget, CanvasSource, canEncodeVideo, Mp4OutputFormat, Output } from 'mediabunny';
@@ -94,7 +94,7 @@ function pickRecorderMimeType(): string | null {
   return candidates.find((t) => MediaRecorder.isTypeSupported(t)) ?? null;
 }
 
-/** 写真を位置合わせして 1080×1920 のキャンバスに描く（元の写真はすぐ解放する）。 */
+/** 写真を位置合わせして 1080×1440 のキャンバスに描く（元の写真はすぐ解放する）。 */
 async function renderItem(item: ExportItem): Promise<HTMLCanvasElement> {
   const out = outputCanvas(1);
   const ctx = out.getContext('2d')!;

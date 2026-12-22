@@ -1,3 +1,4 @@
+import { OUTPUT_FPS, OUTPUT_HEIGHT, OUTPUT_WIDTH } from '../config';
 import { formatDate } from '../pipeline/date';
 import {
   detectExportMethod,
@@ -213,7 +214,7 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
   void detectExportMethod().then((m) => {
     method = m;
     methodEl.textContent = m
-      ? `書き出し方法：${METHOD_LABEL[m]}  1080×1920  30fps`
+      ? `書き出し方法：${METHOD_LABEL[m]}  ${OUTPUT_WIDTH}×${OUTPUT_HEIGHT}  ${OUTPUT_FPS}fps`
       : 'この端末のブラウザでは動画を書き出せません';
     refresh();
   });
