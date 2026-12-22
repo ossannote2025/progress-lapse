@@ -4,7 +4,6 @@ import { estimateRemaining, formatRemaining } from '../pipeline/eta';
  * 進み具合の表示（細いバー＋文字）。
  * - set(done, total)：割合で進むバーと「残り約○秒」
  * - busy(label)：割合がわからない待ち時間（バーが左右に動く）
- * 画面をスクロールしても見えるように、画面の上に貼りつけて使う（.progress-sticky）。
  */
 export class ProgressView {
   readonly el: HTMLElement;
@@ -15,13 +14,13 @@ export class ProgressView {
   private startedAt = 0;
   private baseDone = 0;
 
-  constructor(extraClass = '') {
+  constructor() {
     this.el = document.createElement('div');
-    this.el.className = `progress ${extraClass}`.trim();
+    this.el.className = 'progress';
     this.el.hidden = true;
     this.el.innerHTML = `
       <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="pbar-fill"></div></div>
-      <div class="pline mono"><span data-l></span><span data-r></span></div>
+      <div class="pline"><span data-l></span><span data-r></span></div>
     `;
     this.bar = this.el.querySelector('.pbar')!;
     this.fill = this.el.querySelector('.pbar-fill')!;

@@ -10,6 +10,7 @@ progress-lapse が利用しているサードパーティのコンポーネン�
 | MediaPipe Tasks Vision（WASM） | 0.10.35 | Apache-2.0（同梱コンポーネントは下記） | `mediapipe/wasm/vision_wasm_internal.*`, `mediapipe/wasm/vision_wasm_nosimd_internal.*` | 同上の `wasm/` からビルド時にコピー（`scripts/copy-mediapipe.mjs`） |
 | Pose Landmarker（Full）モデル | float16 / 1 | Apache-2.0 | `mediapipe/pose_landmarker_full.task` | `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task` |
 | Mediabunny | 1.66.8 | MPL-2.0 | `assets/export-*.js` に同梱（書き出し画面を開いたときに読み込む） | npm `mediabunny`（ソース：https://github.com/Vanilagy/mediabunny ） |
+| IBM Plex Sans JP（フォント、400・600） | 5.3.2 | OFL-1.1 | `assets/ibm-plex-sans-jp-*.woff2` | npm `@fontsource/ibm-plex-sans-jp` |
 
 - Apache License 2.0 の全文は [`public/mediapipe/LICENSE`](public/mediapipe/LICENSE) に置き、配布物（`mediapipe/LICENSE`）にも含めています。このファイルは MediaPipe リポジトリの LICENSE と同じ内容です（0.10.35 の npm パッケージには LICENSE が入っていないため、同じプロジェクトの `@mediapipe/tasks-vision@1.4.0` 同梱の LICENSE を使用）。
 - モデルのライセンスは、モデルカード「BlazePose GHUM 3D」の “LICENSED UNDER: Apache License, Version 2.0” によります。
@@ -24,6 +25,13 @@ progress-lapse が利用しているサードパーティのコンポーネン�
   - 同じ作者の `mp4-muxer`（MIT）は npm 上で “superseded by Mediabunny” として非推奨になっているため不採用。`mp4box`（BSD-3-Clause）は主に分離（demux）用で、多重化の API が書き出し用途に向かないため不採用
   - 通信：バンドルに含まれる `fetch` は URL から動画を読み込む機能（`UrlSource`）だけで、このアプリでは使っていない。送信処理やテレメトリはない
 - MPL-2.0 はファイル単位のコピーレフトです。このアプリは Mediabunny のソースを改変せずに使っています。配布物には各ファイルのライセンス告知（`/*! ... */`）を残し（`vite.config.ts` の `comments.legal`）、ライセンス全文を `licenses/mediabunny-MPL-2.0.txt`（[`public/licenses/mediabunny-MPL-2.0.txt`](public/licenses/mediabunny-MPL-2.0.txt)）に置いています。ソースコードは上記の npm パッケージと GitHub リポジトリで入手できます。
+
+### IBM Plex Sans JP について
+
+- 画面と動画の日付に使うフォント（オーナー指定）。著作権表示は “Copyright 2018 IBM Corp.”。ライセンス全文は `licenses/IBM-Plex-Sans-JP-OFL-1.1.txt`（[`public/licenses/IBM-Plex-Sans-JP-OFL-1.1.txt`](public/licenses/IBM-Plex-Sans-JP-OFL-1.1.txt)）に置き、配布物にも含めています
+- SIL Open Font License 1.1 は、フォント単体での販売を禁じるほかは、アプリへの同梱・再配布を認めるライセンスです。アプリ本体のコードには影響しません
+- npm パッケージの woff2 を変換・サブセット化せずにそのまま配信しています（改変版には名前の制限がかかる場合があるため）。ビルドでは CSS から旧形式（woff）への参照だけを外しています
+- フォントは文字の範囲ごとに分割されていて、画面に出る文字の分だけをアプリ自身のサーバーから読み込みます
 
 ### MediaPipe を 0.10.35 に固定している理由
 

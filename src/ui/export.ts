@@ -1,4 +1,3 @@
-import { OUTPUT_FPS, OUTPUT_HEIGHT, OUTPUT_WIDTH } from '../config';
 import { formatDate } from '../pipeline/date';
 import {
   detectExportMethod,
@@ -14,6 +13,7 @@ import { type Photo, photoAspect, photoStatus } from '../pipeline/photos';
 import { formatDuration } from '../pipeline/timeline';
 import { state } from '../state';
 import { ProgressView } from './progress';
+import { openScreen } from './screen';
 
 /** 動画に入れる写真。読めなかった写真は入れない。人が見つからない写真は設定しだい。 */
 function exportablePhotos(includeNoPerson: boolean): Photo[] {
@@ -34,76 +34,62 @@ function toItem(p: Photo): ExportItem {
   };
 }
 
-const METHOD_LABEL: Record<ExportMethod, string> = {
-  webcodecs: 'H.264（WebCodecs）',
-  mediarecorder: 'MediaRecorder（実時間で録画）',
-};
-
 function todayStamp(): string {
   const d = new Date();
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** 「書き出す」画面。 */
-export function mountExport(root: HTMLElement, opts: { onBack: () => void }): () => void {
+/** 動画を作る画面。 */
+export function openExport(): void {
   const s = state.exportSettings;
   let method: ExportMethod | null = null;
   let abort: AbortController | null = null;
   let result: ExportResult | null = null;
   let videoUrl: string | null = null;
 
-  root.innerHTML = `
-    <div class="toolbar">
-      <span class="mono summary" data-summary></span>
-      <div class="actions">
-        <button class="btn btn-sm" type="button" data-back>戻る</button>
+  const dialog = openScreen(
+    '動画を作る',
+    `
+    <div class="screen-body">
+      <div class="result" data-result hidden>
+        <video playsinline controls muted loop data-video></video>
+        <p class="sub" data-result-info></p>
       </div>
+      <p class="summary" data-summary></p>
+      <form data-settings>
+        <label class="slider"><span>1枚の表示時間</span>
+          <input type="range" name="frameDuration" min="0.1" max="2" step="0.1" />
+          <output data-out="frameDuration"></output></label>
+        <label class="slider"><span>切り替えの時間</span>
+          <input type="range" name="fade" min="0" max="1" step="0.1" />
+          <output data-out="fade"></output></label>
+        <label class="slider"><span>最初と最後</span>
+          <input type="range" name="endHold" min="0.4" max="3" step="0.2" />
+          <output data-out="endHold"></output></label>
+        <label class="check"><span>日付を入れる</span><input type="checkbox" name="showDate" /></label>
+        <label class="check"><span>体が見つからない写真も入れる</span><input type="checkbox" name="includeNoPerson" /></label>
+      </form>
+      <p class="sub" data-method></p>
+      <p data-error role="alert" hidden></p>
     </div>
-    <form class="settings" data-settings>
-      <label class="row">
-        <span>表示時間</span>
-        <input type="range" name="frameDuration" min="0.1" max="2" step="0.1" />
-        <output class="mono" data-out="frameDuration"></output>
-      </label>
-      <label class="row">
-        <span>クロスフェード</span>
-        <input type="range" name="fade" min="0" max="1" step="0.1" />
-        <output class="mono" data-out="fade"></output>
-      </label>
-      <label class="row">
-        <span>最初と最後</span>
-        <input type="range" name="endHold" min="0.4" max="3" step="0.2" />
-        <output class="mono" data-out="endHold"></output>
-      </label>
-      <label class="row check">
-        <span>日付を入れる</span>
-        <input type="checkbox" name="showDate" />
-      </label>
-      <label class="row check">
-        <span>人が見つからない写真も入れる</span>
-        <input type="checkbox" name="includeNoPerson" />
-      </label>
-    </form>
-    <p class="mono note" data-method></p>
-    <div data-progress-slot></div>
-    <div class="result" data-result hidden>
-      <video playsinline controls muted loop data-video></video>
-      <p class="mono note" data-result-info></p>
-    </div>
-    <p class="mono note error" data-error hidden></p>
-    <div class="next">
-      <button class="btn" type="button" data-cancel hidden>中止</button>
-      <button class="btn" type="button" data-save hidden>保存</button>
-      <button class="btn" type="button" data-export>書き出す</button>
-    </div>
-  `;
+    <div class="dock"><div class="buttons">
+      <button class="btn btn-sub" type="button" data-cancel hidden>中止</button>
+      <button class="btn btn-main" type="button" data-export>動画を作る</button>
+      <button class="btn btn-main" type="button" data-save hidden>保存</button>
+    </div></div>
+  `,
+    () => {
+      abort?.abort();
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+    },
+  );
 
-  const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
+  const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
   const form = $<HTMLFormElement>('[data-settings]');
   const summary = $<HTMLElement>('[data-summary]');
   const methodEl = $<HTMLElement>('[data-method]');
   const progress = new ProgressView();
-  $<HTMLElement>('[data-progress-slot]').replaceWith(progress.el);
+  $('.dock').prepend(progress.el);
   const resultBox = $<HTMLElement>('[data-result]');
   const video = $<HTMLVideoElement>('[data-video]');
   const resultInfo = $<HTMLElement>('[data-result-info]');
@@ -127,6 +113,8 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
     video.load();
     resultBox.hidden = true;
     saveBtn.hidden = true;
+    exportBtn.textContent = '動画を作る';
+    exportBtn.className = 'btn btn-main';
   };
 
   const refresh = () => {
@@ -143,22 +131,17 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
     const tl = makeTimeline(photos.length, s);
     summary.textContent = photos.length
       ? `${photos.length}枚  ${formatDuration(tl.duration)}`
-      : '書き出せる写真がありません';
+      : '動画に入れられる写真がありません';
     exportBtn.disabled = photos.length === 0 || pending || method === null || abort !== null;
     if (pending) {
       errorEl.hidden = false;
-      errorEl.textContent = '「合わせる」がまだ終わっていない写真があります';
+      errorEl.textContent = '位置合わせがまだ終わっていない写真があります';
     }
   };
 
   form.addEventListener('input', () => {
     clearResult();
     refresh();
-  });
-
-  $<HTMLButtonElement>('[data-back]').addEventListener('click', () => {
-    abort?.abort();
-    opts.onBack();
   });
 
   exportBtn.addEventListener('click', async () => {
@@ -177,20 +160,24 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
         signal: abort.signal,
         onProgress: (done, total) => {
           // 毎フレーム書き換えると重いので、10フレームごとと最後だけ
-          if (done % 10 === 0 || done === total) progress.set(done, total, '書き出し中');
+          if (done % 10 === 0 || done === total) progress.set(done, total, '作成中');
         },
       });
+      if (!dialog.open) return; // 作り終わる直前に閉じた
       videoUrl = URL.createObjectURL(result.blob);
       video.src = videoUrl;
       resultBox.hidden = false;
       saveBtn.hidden = false;
+      exportBtn.textContent = '作り直す';
+      exportBtn.className = 'btn btn-sub';
+      $('.screen-body').scrollTo(0, 0);
       const mb = (result.blob.size / 1024 / 1024).toFixed(1);
-      resultInfo.textContent = `${formatDuration(result.duration)}  ${mb}MB  ${result.extension.toUpperCase()}`;
+      resultInfo.textContent = `${formatDuration(result.duration)}  ${mb}MB`;
     } catch (e) {
       if (!(e instanceof ExportCanceled)) {
         console.error(e);
         errorEl.hidden = false;
-        errorEl.textContent = `書き出しに失敗しました（${(e as Error).message}）`;
+        errorEl.textContent = `動画を作れませんでした（${(e as Error).message}）`;
       }
     } finally {
       abort = null;
@@ -210,17 +197,14 @@ export function mountExport(root: HTMLElement, opts: { onBack: () => void }): ()
   });
 
   refresh();
-  methodEl.textContent = '書き出し方法を確認中';
   void detectExportMethod().then((m) => {
     method = m;
-    methodEl.textContent = m
-      ? `書き出し方法：${METHOD_LABEL[m]}  ${OUTPUT_WIDTH}×${OUTPUT_HEIGHT}  ${OUTPUT_FPS}fps`
-      : 'この端末のブラウザでは動画を書き出せません';
+    methodEl.textContent =
+      m === null
+        ? 'この端末のブラウザでは動画を作れません'
+        : m === 'mediarecorder'
+          ? 'この端末では、動画の長さと同じだけ時間がかかります'
+          : '';
     refresh();
   });
-
-  return () => {
-    abort?.abort();
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-  };
 }

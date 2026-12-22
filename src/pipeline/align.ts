@@ -11,14 +11,17 @@
  * （複素数として掛け算すると、a, b が「拡大率×回転」を表す）。せん断・遠近・反転は入らない。
  */
 import {
+  DEFAULT_HEAD_RATIO,
+  HEAD_RATIO_RANGE,
   MAX_TORSO_TILT_DEG,
   MIN_TORSO_LENGTH,
   OUTPUT_HEIGHT,
   OUTPUT_WIDTH,
+  TARGET_HEAD,
   TARGET_HIP_MID,
-  TARGET_SHOULDER_MID,
+  VISIBILITY_THRESHOLD,
 } from '../config';
-import type { Torso } from './torso';
+import type { Torso, TorsoPoint } from './torso';
 
 export interface Vec {
   x: number;
@@ -105,25 +108,86 @@ export interface AlignResult {
   tiltDeg: number;
   /** 胴の長さ（画像の高さに対する割合） */
   torsoLength: number;
-  /** 傾きが大きすぎる、または胴が小さすぎる */
+  /** 傾きが大きすぎる、胴が小さすぎる、または頭の高さを見積もりで決めた */
   suspicious: boolean;
 }
 
-/**
- * 胴の4点から位置合わせの変換を求める。
- * 4点から肩の中点・腰の中点を作り、それぞれ基準の位置（config.ts）に重ねる。
- * 4点すべてを固定の型に合わせると、肩幅が広がったときにその分だけ体が縮められて
- * 変化が見えにくくなるため、胴の軸（中点どうし）だけで合わせる。
- */
-export function alignTorso(t: Torso, aspect: number): AlignResult | null {
+/** 体の中心線：腰の中点と、そこから肩の中点へ向かう単位ベクトル。 */
+function centerLine(t: Torso, aspect: number): { hip: Vec; up: Vec; torsoLength: number } | null {
   const { shoulder, hip } = torsoMidpoints(t, aspect);
-  const transform = fitSimilarity([shoulder, hip], [TARGET_SHOULDER_MID, TARGET_HIP_MID]);
+  const torsoLength = Math.hypot(shoulder.x - hip.x, shoulder.y - hip.y);
+  if (!(torsoLength > 1e-6)) return null;
+  const up = { x: (shoulder.x - hip.x) / torsoLength, y: (shoulder.y - hip.y) / torsoLength };
+  return { hip, up, torsoLength };
+}
+
+/**
+ * 「頭〜腰」の長さが「肩〜腰」の何倍か。長さは中心線に沿って測る（首をかしげても変わりにくい）。
+ * 頭が写っていない・隠れている・値が体としておかしいときは null。
+ */
+export function headRatio(
+  t: Torso,
+  head: TorsoPoint | null | undefined,
+  aspect: number,
+): number | null {
+  const line = centerLine(t, aspect);
+  if (!line || !head || head.visibility < VISIBILITY_THRESHOLD) return null;
+  if (head.x < 0 || head.x > 1 || head.y < 0 || head.y > 1) return null;
+  const along =
+    (head.x * aspect - line.hip.x) * line.up.x + (head.y - line.hip.y) * line.up.y;
+  const ratio = along / line.torsoLength;
+  return ratio >= HEAD_RATIO_RANGE[0] && ratio <= HEAD_RATIO_RANGE[1] ? ratio : null;
+}
+
+/**
+ * 位置合わせの変換を求める。
+ * 向きと左右の位置は体の中心線、大きさは中心線に沿った「頭〜腰」の長さで決める。
+ * 肩幅・腰幅は体型で変わるので使わない（使うと変化が打ち消される）。
+ * 頭が使えない写真は、肩〜腰の長さ × fallbackRatio を「頭〜腰」の長さとみなし、要確認にする。
+ */
+export function alignBody(
+  t: Torso,
+  head: TorsoPoint | null | undefined,
+  aspect: number,
+  fallbackRatio: number = DEFAULT_HEAD_RATIO,
+): AlignResult | null {
+  const line = centerLine(t, aspect);
+  if (!line) return null;
+  const { hip, up, torsoLength } = line;
+  const measured = headRatio(t, head, aspect);
+  const length = torsoLength * (measured ?? fallbackRatio);
+  const top = { x: hip.x + up.x * length, y: hip.y + up.y * length };
+  const transform = fitSimilarity([top, hip], [TARGET_HEAD, TARGET_HIP_MID]);
   if (!transform) return null;
-  const torsoLength = Math.hypot(hip.x - shoulder.x, hip.y - shoulder.y);
-  // 肩→腰が真下（+y）を向いているときを 0 度とする
-  const tiltDeg = (Math.atan2(-(hip.x - shoulder.x), hip.y - shoulder.y) * 180) / Math.PI;
-  const suspicious = Math.abs(tiltDeg) > MAX_TORSO_TILT_DEG || torsoLength < MIN_TORSO_LENGTH;
+  // 腰→肩が真上（−y）を向いているときを 0 度とする
+  const tiltDeg = (Math.atan2(up.x, -up.y) * 180) / Math.PI;
+  const suspicious =
+    measured === null ||
+    Math.abs(tiltDeg) > MAX_TORSO_TILT_DEG ||
+    torsoLength < MIN_TORSO_LENGTH;
   return { transform, tiltDeg, torsoLength, suspicious };
+}
+
+/**
+ * 手動補正：出力キャンバス上の点 pivot を中心に scale 倍・deg 度回転し、(dx, dy) だけ動かす。
+ * 相似変換どうしの合成なので、体の縦横比は変わらない。
+ */
+export function adjustSimilarity(
+  t: Similarity,
+  pivot: Vec,
+  { scale = 1, deg = 0, dx = 0, dy = 0 }: { scale?: number; deg?: number; dx?: number; dy?: number },
+): Similarity {
+  const r = (deg * Math.PI) / 180;
+  const c = scale * Math.cos(r);
+  const s = scale * Math.sin(r);
+  const x = t.tx - pivot.x;
+  const y = t.ty - pivot.y;
+  return {
+    a: c * t.a - s * t.b,
+    b: s * t.a + c * t.b,
+    tx: c * x - s * y + pivot.x + dx,
+    ty: s * x + c * y + pivot.y + dy,
+  };
 }
 
 /** 胴が取れなかった写真用：写真全体が収まるように中央に置く（余白は黒）。 */

@@ -4,6 +4,7 @@ import {
   DEFAULT_FRAME_DURATION,
 } from './config';
 import type { ExportSettings } from './pipeline/encode';
+import { alignAll } from './pipeline/autoalign';
 import { type Photo, releasePhoto, sortPhotos } from './pipeline/photos';
 import * as db from './storage/db';
 
@@ -43,8 +44,10 @@ export async function restoreSaved(): Promise<void> {
     dateSource: r.dateSource,
     thumb: { url: URL.createObjectURL(r.thumb), width: r.thumbWidth, height: r.thumbHeight },
     pose: r.pose,
+    manual: r.manual,
   }));
   state.photos = sortPhotos([...state.photos, ...restored]);
+  alignAll(state.photos);
 }
 
 /** 写真を1枚だけ取り除き、object URL と保存したデータも消す。見つかれば true。 */
@@ -68,9 +71,10 @@ export function removePhotos(ids: ReadonlySet<number>): number {
   return removed;
 }
 
-/** すべての写真を取り除き、保存したデータも消す。 */
-export function clearPhotos(): void {
+/** すべての写真を取り除き、保存したデータも消す。消せなければ何も変えずに false。 */
+export async function clearPhotos(): Promise<boolean> {
+  if (!(await db.clearAll())) return false;
   for (const p of state.photos) releasePhoto(p);
   state.photos = [];
-  void db.clearAll();
+  return true;
 }

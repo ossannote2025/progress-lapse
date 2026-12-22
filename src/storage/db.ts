@@ -13,6 +13,7 @@
  * navigator.storage.persist() が認められれば消されにくくなる。
  */
 import type { CaptureDate } from '../pipeline/exif';
+import type { Similarity } from '../pipeline/align';
 import type { PoseResult } from '../pipeline/torso';
 
 const DB_NAME = 'progress-lapse';
@@ -32,6 +33,8 @@ export interface StoredPhoto {
   lastModified: number;
   /** 姿勢推定の結果。まだなら undefined（次に開いたとき推定し直さずに済む） */
   pose?: PoseResult | null;
+  /** 手動で直した位置。直していなければ undefined */
+  manual?: Similarity;
 }
 
 let opening: Promise<IDBDatabase | null> | null = null;
@@ -103,16 +106,21 @@ export async function put(p: StoredPhoto): Promise<boolean> {
   }
 }
 
-/** 姿勢推定の結果だけを書き足す。 */
-export async function updatePose(key: string, pose: PoseResult | null): Promise<void> {
+/** 姿勢推定の結果・手動で直した位置だけを書き換える。保存できたら true。 */
+export async function patch(
+  key: string,
+  fields: Partial<Pick<StoredPhoto, 'pose' | 'manual'>>,
+): Promise<boolean> {
   try {
     const t = await store('readwrite');
-    if (!t) return;
+    if (!t) return false;
     const r = (await req(t.s.get(key))) as StoredPhoto | undefined;
-    if (r) t.s.put({ ...r, pose });
+    if (r) t.s.put({ ...r, ...fields });
     await done(t.tx);
+    return r !== undefined;
   } catch (e) {
     console.error(e);
+    return false;
   }
 }
 
@@ -128,14 +136,17 @@ export async function remove(keys: string[]): Promise<void> {
   }
 }
 
-export async function clearAll(): Promise<void> {
+/** 保存した写真をすべて消す。消せたら true（保存できない環境では消すものがないので true）。 */
+export async function clearAll(): Promise<boolean> {
   try {
     const t = await store('readwrite');
-    if (!t) return;
+    if (!t) return true;
     t.s.clear();
     await done(t.tx);
+    return true;
   } catch (e) {
     console.error(e);
+    return false;
   }
 }
 

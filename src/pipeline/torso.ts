@@ -34,12 +34,19 @@ export interface PoseResult {
   /** ok：4点とも十分見えている / review：要確認 / none：人が見つからない */
   status: PoseStatus;
   torso: Torso | null;
+  /**
+   * 頭の位置（両耳の中点）。取れなければ null。
+   * undefined は、頭を使っていなかった版で保存した結果（解析し直して埋める）
+   */
+  head?: TorsoPoint | null;
   /** 検出された人数 */
   poseCount: number;
 }
 
 /** BlazePose の33点のうち使う番号 */
 export const LM = {
+  leftEar: 7,
+  rightEar: 8,
   leftShoulder: 11,
   rightShoulder: 12,
   leftHip: 23,
@@ -98,6 +105,21 @@ export function extractTorso(lms: Landmark[]): Torso | null {
   return { shoulderLeft, shoulderRight, hipLeft, hipRight };
 }
 
+/**
+ * 頭の位置として両耳の中点を返す。鼻や目より、うつむき・横向きで動きにくい。
+ * 横向きでは片耳が隠れるので、visibility は見えている方の値を使う。
+ */
+export function extractHead(lms: Landmark[]): TorsoPoint | null {
+  const l = toPoint(lms[LM.leftEar]);
+  const r = toPoint(lms[LM.rightEar]);
+  if (!l || !r) return null;
+  return {
+    x: (l.x + r.x) / 2,
+    y: (l.y + r.y) / 2,
+    visibility: Math.max(l.visibility, r.visibility),
+  };
+}
+
 export function torsoPoints(t: Torso): TorsoPoint[] {
   return [t.shoulderLeft, t.shoulderRight, t.hipLeft, t.hipRight];
 }
@@ -109,5 +131,5 @@ export function evaluatePoses(poses: Landmark[][], aspect: number, threshold: nu
   const torso = extractTorso(poses[i]!);
   if (!torso) return { status: 'none', torso: null, poseCount: poses.length };
   const ok = torsoPoints(torso).every((p) => p.visibility >= threshold);
-  return { status: ok ? 'ok' : 'review', torso, poseCount: poses.length };
+  return { status: ok ? 'ok' : 'review', torso, head: extractHead(poses[i]!), poseCount: poses.length };
 }
