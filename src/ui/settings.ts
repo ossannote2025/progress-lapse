@@ -11,7 +11,7 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
       <section class="block">
         <h2>写真の扱い</h2>
         <p>写真は端末の外に送信されません。位置合わせも動画の作成も、すべてこの端末の中で行います。</p>
-        <p class="sub">Safariは、しばらく開かないと保存した写真を消すことがあります。元の写真は写真アプリに残しておいてください。</p>
+        <p class="sub">Safariは、しばらく開かないと保存した写真を消すことがあります。元の写真は写真アプリに残しておいてください。このアプリで撮った写真は、撮った直後の画面から写真アプリにも保存できます。</p>
       </section>
       <section class="block">
         <h2>保存した写真</h2>

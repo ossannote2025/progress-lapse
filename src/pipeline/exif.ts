@@ -241,3 +241,42 @@ export function readHeicExifPayload(buf: Uint8Array): CaptureDate | null {
   const skip = new DataView(buf.buffer, buf.byteOffset, buf.byteLength).getUint32(0);
   return readTiffDate(buf, 4 + skip);
 }
+
+/**
+ * JPEG に撮影日時（DateTimeOriginal）だけの EXIF を入れる。アプリの中で撮った写真用。
+ * 写真アプリに保存して、あとで選び直しても撮影日がわかるようにする。ほかの情報は入れない。
+ */
+export function withJpegDate(jpeg: Uint8Array, d: CaptureDate): Uint8Array {
+  if (!isJpeg(jpeg)) return jpeg;
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const text =
+    `${String(d.year).padStart(4, '0')}:${p2(d.month)}:${p2(d.day)} ` +
+    `${p2(d.hour)}:${p2(d.minute)}:${p2(d.second)}\0`;
+  // 配置：TIFF ヘッダー(0) → IFD0(8) → Exif IFD(26) → 日時の文字列(44)
+  const TIFF = 10; // マーカー・長さ・"Exif\0\0" のあと
+  const app1 = new Uint8Array(TIFF + 44 + text.length);
+  const v = new DataView(app1.buffer);
+  v.setUint16(0, 0xffe1);
+  v.setUint16(2, app1.length - 2);
+  app1.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4);
+  v.setUint16(TIFF, 0x4d4d); // ビッグエンディアン
+  v.setUint16(TIFF + 2, 42);
+  v.setUint32(TIFF + 4, 8);
+  const ifd = (at: number, tag: number, type: number, count: number, value: number) => {
+    const p = TIFF + at;
+    v.setUint16(p, 1);
+    v.setUint16(p + 2, tag);
+    v.setUint16(p + 4, type);
+    v.setUint32(p + 6, count);
+    v.setUint32(p + 10, value); // 続く4バイト（次の IFD）は 0 のまま
+  };
+  ifd(8, TAG_EXIF_IFD, TYPE_LONG, 1, 26);
+  ifd(26, TAG_DATETIME_ORIGINAL, TYPE_ASCII, text.length, 44);
+  for (let i = 0; i < text.length; i++) app1[TIFF + 44 + i] = text.charCodeAt(i);
+
+  const out = new Uint8Array(jpeg.length + app1.length);
+  out.set(jpeg.subarray(0, 2));
+  out.set(app1, 2);
+  out.set(jpeg.subarray(2), 2 + app1.length);
+  return out;
+}

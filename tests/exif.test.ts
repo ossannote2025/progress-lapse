@@ -5,6 +5,7 @@ import {
   readHeicExifPayload,
   readJpegDate,
   readTiffDate,
+  withJpegDate,
 } from '../src/pipeline/exif';
 import { buildHeic, buildJpeg, buildTiff } from './exif-fixtures';
 
@@ -79,5 +80,18 @@ describe('HEIC', () => {
   }
   it('ISOBMFF でなければ null', () => {
     expect(findHeicExif(buildJpeg(null))).toBeNull();
+  });
+});
+
+describe('withJpegDate', () => {
+  it('入れた撮影日時を読み戻せて、元のデータは変わらない', () => {
+    const src = buildJpeg(null);
+    const out = withJpegDate(src, D(2026, 1, 2, 3, 4, 5));
+    expect(readJpegDate(out)).toEqual(D(2026, 1, 2, 3, 4, 5));
+    expect([...out.slice(out.length - src.length + 2)]).toEqual([...src.slice(2)]);
+  });
+  it('JPEG でなければ何もしない', () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    expect(withJpegDate(png, D(2026, 1, 2))).toBe(png);
   });
 });

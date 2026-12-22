@@ -49,6 +49,10 @@ export const LM = {
   rightEar: 8,
   leftShoulder: 11,
   rightShoulder: 12,
+  leftElbow: 13,
+  rightElbow: 14,
+  leftWrist: 15,
+  rightWrist: 16,
   leftHip: 23,
   rightHip: 24,
 } as const;
@@ -122,6 +126,28 @@ export function extractHead(lms: Landmark[]): TorsoPoint | null {
 
 export function torsoPoints(t: Torso): TorsoPoint[] {
   return [t.shoulderLeft, t.shoulderRight, t.hipLeft, t.hipRight];
+}
+
+/** 腕1本（ひじ・手首）。撮影のお手本にだけ使い、位置合わせの計算には使わない。 */
+export interface Arm {
+  elbow: TorsoPoint | null;
+  wrist: TorsoPoint | null;
+}
+
+/** 両腕。左右は Torso と同じく「画像の上での左右」（肩の x が小さい方が left）。 */
+export interface Arms {
+  left: Arm;
+  right: Arm;
+}
+
+/** 腕の点を取り出す。左右は肩の位置で決める（手は体の反対側に来ることがあるため）。 */
+export function extractArms(lms: Landmark[]): Arms | null {
+  const ls = toPoint(lms[LM.leftShoulder]);
+  const rs = toPoint(lms[LM.rightShoulder]);
+  if (!ls || !rs) return null;
+  const l: Arm = { elbow: toPoint(lms[LM.leftElbow]), wrist: toPoint(lms[LM.leftWrist]) };
+  const r: Arm = { elbow: toPoint(lms[LM.rightElbow]), wrist: toPoint(lms[LM.rightWrist]) };
+  return ls.x <= rs.x ? { left: l, right: r } : { left: r, right: l };
 }
 
 /** 検出結果（全員分）から PoseResult を作る。 */
