@@ -383,6 +383,26 @@ label.btn {
   text-align: right;
 }
 
+.detail-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-remove {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-remove:active {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.sheet .frame {
+  cursor: pointer;
+}
+
 /* ---- 合わせる：位置合わせの結果 ---- */
 
 .toolbar-sub {
