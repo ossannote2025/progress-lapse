@@ -172,21 +172,21 @@ describe('alignTorso', () => {
 });
 
 describe('containTransform', () => {
-  it('3:4 の写真は 9:16 より横に広いので、幅いっぱい・上下に黒', () => {
+  it('3:4 の写真は出力と同じ縦横比なので、余白なしでぴったり収まる', () => {
     const t = containTransform(0.75);
     expect(similarityScale(t)).toBeCloseTo(1440, 6);
-    expectVec(applySimilarity(t, { x: 0, y: 0 }), { x: 0, y: 240 });
-    expectVec(applySimilarity(t, { x: 0.75, y: 1 }), { x: 1080, y: 1680 });
+    expectVec(applySimilarity(t, { x: 0, y: 0 }), { x: 0, y: 0 });
+    expectVec(applySimilarity(t, { x: 0.75, y: 1 }), { x: 1080, y: 1440 });
   });
-  it('9:16 より細長い写真は高さいっぱい、左右に黒', () => {
+  it('3:4 より細長い写真は高さいっぱい、左右に黒', () => {
     const t = containTransform(0.5);
-    expect(similarityScale(t)).toBeCloseTo(1920, 6);
-    expectVec(applySimilarity(t, { x: 0, y: 0 }), { x: 60, y: 0 });
+    expect(similarityScale(t)).toBeCloseTo(1440, 6);
+    expectVec(applySimilarity(t, { x: 0, y: 0 }), { x: 180, y: 0 });
   });
   it('横長の写真は幅いっぱい、縦は中央', () => {
     const t = containTransform(4 / 3);
-    expectVec(applySimilarity(t, { x: 0, y: 0 }), { x: 0, y: (1920 - 1080 * 0.75) / 2 });
-    expectVec(applySimilarity(t, { x: 4 / 3, y: 1 }), { x: 1080, y: (1920 + 1080 * 0.75) / 2 });
+    expectVec(applySimilarity(t, { x: 0, y: 0 }), { x: 0, y: (1440 - 1080 * 0.75) / 2 });
+    expectVec(applySimilarity(t, { x: 4 / 3, y: 1 }), { x: 1080, y: (1440 + 1080 * 0.75) / 2 });
   });
 });
 

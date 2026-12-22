@@ -19,7 +19,7 @@ import {
   torsoOverlay,
 } from './sheet';
 
-/** 一覧用プレビューの縮小率（1080×1920 → 270×480） */
+/** 一覧用プレビューの縮小率（1080×1440 → 270×360） */
 const PREVIEW_SCALE = 0.25;
 /** 元の写真の拡大表示で使う長辺 */
 const DETAIL_LONG_SIDE = 1080;
@@ -282,7 +282,7 @@ export function mountAlign(
     const aspect = photoAspect(p);
     if (!aspect) return;
     if (aligned && p.align) {
-      // 書き出しと同じ 1080×1920 で描く。拡大しすぎない大きさで写真をデコードする
+      // 書き出しと同じ 1080×1440 で描く。拡大しすぎない大きさで写真をデコードする
       const longSide = sourceLongSideFor(p.align.transform, aspect, MAX_SOURCE_LONG_SIDE);
       const src = await decodeScaled(p.file, longSide);
       if (!src) return;

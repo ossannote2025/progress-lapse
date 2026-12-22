@@ -9,17 +9,18 @@ export const ANALYSIS_LONG_SIDE = 1024;
 /** 1枚の写真から検出する人数の上限。複数人いれば一番大きい人を使う。 */
 export const MAX_POSES = 3;
 
-/** 書き出す動画（と位置合わせの基準）のキャンバスの大きさ */
+/** 書き出す動画（と位置合わせの基準）のキャンバスの大きさ。スマホの写真と同じ 3:4 */
 export const OUTPUT_WIDTH = 1080;
-export const OUTPUT_HEIGHT = 1920;
+export const OUTPUT_HEIGHT = 1440;
 
 /**
  * 位置合わせの基準の配置（出力キャンバス上の px）。
  * どの写真も、肩の中点と腰の中点がここに来るように拡大縮小・回転・平行移動する。
  * 胴の長さ（2点の距離）がそろうので、肩幅などの変化はそのまま映る。
+ * 縦の位置は、頭から腰下までの 3:4 の写真で上下に黒い余白が出にくいように決めている。
  */
-export const TARGET_SHOULDER_MID = { x: 540, y: 640 } as const;
-export const TARGET_HIP_MID = { x: 540, y: 1100 } as const;
+export const TARGET_SHOULDER_MID = { x: 540, y: 800 } as const;
+export const TARGET_HIP_MID = { x: 540, y: 1260 } as const;
 
 /**
  * 自動合わせの結果が怪しいとみなす条件（満たせば「要確認」にする）。

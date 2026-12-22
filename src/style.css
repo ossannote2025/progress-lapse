@@ -506,12 +506,12 @@ label.btn {
 
 .sheet.is-output .frame img,
 .sheet.is-output .frame-missing {
-  aspect-ratio: 9 / 16;
+  aspect-ratio: 3 / 4;
   object-fit: contain;
 }
 
 .detail-pic.is-output {
-  aspect-ratio: 9 / 16;
+  aspect-ratio: 3 / 4;
   max-height: 70dvh;
   margin: 0 auto;
 }
@@ -641,7 +641,7 @@ label.btn {
   display: block;
   width: 100%;
   max-height: 70dvh;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: 3 / 4;
   background: #000;
 }
 

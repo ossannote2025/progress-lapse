@@ -3,7 +3,7 @@ import { canvasMatrix, type Similarity } from './align';
 
 /**
  * 写真を相似変換して出力キャンバスに描く。写真の外側は黒。
- * outScale はプレビュー用の縮小率（1 なら 1080×1920）。
+ * outScale はプレビュー用の縮小率（1 なら 1080×1440）。
  */
 export function drawAligned(
   ctx: CanvasRenderingContext2D,
