@@ -53,3 +53,19 @@ export const OUTPUT_BITRATE = 6_000_000;
 export const DEFAULT_FRAME_DURATION = 0.4;
 export const DEFAULT_FADE_DURATION = 0.2;
 export const DEFAULT_END_HOLD = 1.0;
+
+/** 撮影中の姿勢推定に渡す画像の高さ（px）。速さを優先して小さめ */
+export const LIVE_ANALYSIS_HEIGHT = 640;
+/** 撮影中の姿勢推定と推定の間に空ける時間の下限（ms）。画面の動きを止めないため */
+export const LIVE_ANALYSIS_GAP_MS = 80;
+
+/**
+ * 撮影のお手本と「合っている」とみなす範囲。長さは出力キャンバス（1080×1440）の px。
+ * 頭〜腰が 653px なので、80px はおよそ 9cm。撮ったあとに自動で合わせるので、厳しくしすぎない。
+ */
+export const GUIDE_TOLERANCE = { scale: 0.07, x: 50, y: 60, tiltDeg: 5, arm: 80 } as const;
+
+/** 撮影画面で切り替えられるタイマー（秒）。0 はなし */
+export const TIMER_CHOICES = [0, 3, 10] as const;
+/** 撮影した写真の JPEG 品質 */
+export const SHOT_JPEG_QUALITY = 0.92;

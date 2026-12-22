@@ -7,8 +7,8 @@ import {
   ExportCanceled,
   exportVideo,
   makeTimeline,
-  saveVideo,
 } from '../pipeline/encode';
+import { saveFile } from '../pipeline/save';
 import { type Photo, photoAspect, photoStatus } from '../pipeline/photos';
 import { formatDuration } from '../pipeline/timeline';
 import { state } from '../state';
@@ -193,7 +193,8 @@ export function openExport(): void {
 
   saveBtn.addEventListener('click', async () => {
     if (!result) return;
-    await saveVideo(result, `progress-lapse-${todayStamp()}`);
+    const name = `progress-lapse-${todayStamp()}.${result.extension}`;
+    await saveFile(new File([result.blob], name, { type: result.mimeType }));
   });
 
   refresh();

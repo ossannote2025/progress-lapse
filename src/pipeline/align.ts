@@ -140,6 +140,25 @@ export function headRatio(
 }
 
 /**
+ * 体の中心線の両端（頭の高さと腰の中点）を「高さを1とした単位」で返す。
+ * measured は頭が写真から測れたか（false なら肩〜腰 × fallbackRatio で見積もった値）。
+ */
+export function bodyAxis(
+  t: Torso,
+  head: TorsoPoint | null | undefined,
+  aspect: number,
+  fallbackRatio: number = DEFAULT_HEAD_RATIO,
+): { top: Vec; hip: Vec; up: Vec; torsoLength: number; measured: boolean } | null {
+  const line = centerLine(t, aspect);
+  if (!line) return null;
+  const { hip, up, torsoLength } = line;
+  const ratio = headRatio(t, head, aspect);
+  const length = torsoLength * (ratio ?? fallbackRatio);
+  const top = { x: hip.x + up.x * length, y: hip.y + up.y * length };
+  return { top, hip, up, torsoLength, measured: ratio !== null };
+}
+
+/**
  * 位置合わせの変換を求める。
  * 向きと左右の位置は体の中心線、大きさは中心線に沿った「頭〜腰」の長さで決める。
  * 肩幅・腰幅は体型で変わるので使わない（使うと変化が打ち消される）。
@@ -151,18 +170,15 @@ export function alignBody(
   aspect: number,
   fallbackRatio: number = DEFAULT_HEAD_RATIO,
 ): AlignResult | null {
-  const line = centerLine(t, aspect);
-  if (!line) return null;
-  const { hip, up, torsoLength } = line;
-  const measured = headRatio(t, head, aspect);
-  const length = torsoLength * (measured ?? fallbackRatio);
-  const top = { x: hip.x + up.x * length, y: hip.y + up.y * length };
+  const axis = bodyAxis(t, head, aspect, fallbackRatio);
+  if (!axis) return null;
+  const { top, hip, up, torsoLength, measured } = axis;
   const transform = fitSimilarity([top, hip], [TARGET_HEAD, TARGET_HIP_MID]);
   if (!transform) return null;
   // 腰→肩が真上（−y）を向いているときを 0 度とする
   const tiltDeg = (Math.atan2(up.x, -up.y) * 180) / Math.PI;
   const suspicious =
-    measured === null ||
+    !measured ||
     Math.abs(tiltDeg) > MAX_TORSO_TILT_DEG ||
     torsoLength < MIN_TORSO_LENGTH;
   return { transform, tiltDeg, torsoLength, suspicious };

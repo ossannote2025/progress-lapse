@@ -1,0 +1,25 @@
+/**
+ * 作った動画や撮った写真を保存する。iPhone では共有シート（「ビデオを保存」「画像を保存」）、
+ * 使えない環境ではダウンロード。ボタンを押した直後に呼ぶこと（共有シートはユーザー操作が必要）。
+ * 要実機確認：iPhone Safari の共有シートに「ビデオを保存」「画像を保存」が出るか。
+ */
+export async function saveFile(file: File): Promise<'shared' | 'downloaded' | 'canceled'> {
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return 'shared';
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return 'canceled';
+      // 共有に失敗したらダウンロードにする
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return 'downloaded';
+}

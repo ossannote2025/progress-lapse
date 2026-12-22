@@ -8,6 +8,7 @@ import { analyzePhotos } from './analyze';
 import { decodeForPlane, onLongPress, photoTransform, place, thumbPlane } from './frame';
 import { importPhotos, type ImportResult } from './importer';
 import { nextPaint, ProgressView } from './progress';
+import { openCamera } from './camera';
 import { openSettings } from './settings';
 
 /** 日付。撮影日時が読めずファイルの日付で代用したものには印を付ける。 */
@@ -63,7 +64,7 @@ export function mountHome(root: HTMLElement): void {
       </header>
       <main>
         <section class="empty" data-empty hidden>
-          <h2>最初の写真を追加してください</h2>
+          <h2>最初の写真を撮るか、追加してください</h2>
           <p>体の写真を追加すると、大きさと位置を自動でそろえて並べます。まとめて選ぶこともできます。</p>
           <p>写真は端末の外に送信されません。</p>
           <p class="sub" data-download-note hidden>初回だけ、解析用データ（最大約20MB）をダウンロードします。Wi-Fiでの利用をおすすめします。</p>
@@ -80,6 +81,7 @@ export function mountHome(root: HTMLElement): void {
       </main>
       <div class="dock">
         <div class="buttons">
+          <button class="btn btn-sub" type="button" data-camera>撮る</button>
           <label class="btn btn-sub" data-add>写真を追加<input type="file" accept="image/*" multiple class="visually-hidden" /></label>
           <button class="btn btn-main" type="button" data-video>動画を作る</button>
         </div>
@@ -92,6 +94,7 @@ export function mountHome(root: HTMLElement): void {
   const msg = $<HTMLElement>('[data-msg]');
   const addLabel = $<HTMLLabelElement>('[data-add]');
   const videoBtn = $<HTMLButtonElement>('[data-video]');
+  const cameraBtn = $<HTMLButtonElement>('[data-camera]');
   const progress = new ProgressView();
   $('.dock').prepend(progress.el);
 
@@ -236,6 +239,7 @@ export function mountHome(root: HTMLElement): void {
   const renderDock = () => {
     addLabel.classList.toggle('is-disabled', busy);
     addLabel.querySelector('input')!.disabled = busy;
+    cameraBtn.disabled = busy;
     videoBtn.disabled = busy || state.photos.length < 2;
   };
 
@@ -333,6 +337,12 @@ export function mountHome(root: HTMLElement): void {
         render();
       },
     });
+  });
+
+  cameraBtn.addEventListener('click', () => {
+    // お手本は最初の写真。選択中の写真にも切り替えられる
+    const refs = [...new Set([state.photos[0], selected()])].filter((p) => p !== undefined);
+    openCamera(refs, (file) => void add([file]));
   });
 
   videoBtn.addEventListener('click', () => {

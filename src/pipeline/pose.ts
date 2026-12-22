@@ -1,7 +1,7 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { MAX_POSES, VISIBILITY_THRESHOLD } from '../config';
 import { assetSize, assetsSaved, loadAsset } from './assets';
-import { evaluatePoses, type PoseResult } from './torso';
+import { type Arms, evaluatePoses, extractArms, pickLargestPose, type PoseResult } from './torso';
 
 /**
  * MediaPipe PoseLandmarker の呼び出し。
@@ -150,4 +150,18 @@ export async function detectTorso(image: HTMLCanvasElement): Promise<PoseResult>
   const { lm } = await loadPoseLandmarker();
   const result = lm.detect(image);
   return evaluatePoses(result.landmarks, image.width / image.height, VISIBILITY_THRESHOLD);
+}
+
+/** 撮影のお手本用：頭と胴に加えて、同じ人の腕の位置も取る。先に loadPoseLandmarker を済ませておくこと。 */
+export async function detectBody(
+  image: HTMLCanvasElement,
+): Promise<{ pose: PoseResult; arms: Arms | null }> {
+  const { lm } = await loadPoseLandmarker();
+  const { landmarks } = lm.detect(image);
+  const aspect = image.width / image.height;
+  const i = pickLargestPose(landmarks, aspect);
+  return {
+    pose: evaluatePoses(landmarks, aspect, VISIBILITY_THRESHOLD),
+    arms: i < 0 ? null : extractArms(landmarks[i]!),
+  };
 }
