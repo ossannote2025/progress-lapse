@@ -29,3 +29,15 @@ export function removePhoto(id: number): boolean {
   state.photos = state.photos.filter((q) => q !== p);
   return true;
 }
+
+/** 写真をまとめて取り除き、object URL も解放する。取り除いた枚数を返す。 */
+export function removePhotos(ids: ReadonlySet<number>): number {
+  const keep: Photo[] = [];
+  for (const p of state.photos) {
+    if (ids.has(p.id)) releasePhoto(p);
+    else keep.push(p);
+  }
+  const removed = state.photos.length - keep.length;
+  state.photos = keep;
+  return removed;
+}

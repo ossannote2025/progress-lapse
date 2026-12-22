@@ -403,6 +403,76 @@ label.btn {
   cursor: pointer;
 }
 
+/* ---- 選ぶ：選択して外す ---- */
+
+/* 選択中はタップのたびに出る色付きのハイライトを消す（チェックの表示で分かるため） */
+.sheet.is-selecting .frame {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.frame-check {
+  display: none;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--text);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.sheet.is-selecting .frame-check {
+  display: block;
+}
+
+.frame.is-selected .frame-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* チェックの印は CSS で描く（絵文字やアイコン画像を使わない） */
+.frame.is-selected .frame-check::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.frame.is-selected img,
+.frame.is-selected .frame-missing {
+  opacity: 0.5;
+}
+
+.frame.is-selected .frame-pic {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.selbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.btn-remove:disabled {
+  border-color: var(--line);
+  color: var(--text-dim);
+}
+
 /* ---- 合わせる：位置合わせの結果 ---- */
 
 .toolbar-sub {
