@@ -1,8 +1,11 @@
+import { STORE_LONG_SIDE } from '../config';
 import { formatDate } from '../pipeline/date';
-import { decodeScaled, makeThumbnail, releaseCanvas, resolveDate } from '../pipeline/load';
-import { type Photo, releasePhoto, sortPhotos } from '../pipeline/photos';
+import { formatMB } from '../pipeline/eta';
+import { decodeScaled, prepareImage, releaseCanvas, resolveDate } from '../pipeline/load';
+import { type Photo, photoKey, sortPhotos } from '../pipeline/photos';
 import { needsPoseDownload, preloadPoseAssets } from '../pipeline/pose';
-import { removePhotos, state } from '../state';
+import * as db from '../storage/db';
+import { clearPhotos, newPhotoId, removePhotos, state } from '../state';
 import { nextPaint, ProgressView } from './progress';
 import { frame, frameDate, frameNumber } from './sheet';
 
@@ -11,8 +14,6 @@ const DETAIL_LONG_SIDE = 1080;
 
 /** 同時に処理する写真の数。大きな写真を一度にたくさんデコードするとiPhoneでタブが落ちるので少なめ。 */
 const CONCURRENCY = 2;
-
-let nextId = 0;
 
 /**
  * file input を新しい要素に取り替える。
@@ -54,6 +55,8 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
       写真を選ぶと、解析用データ（最大約20MB）をダウンロードします。Wi-Fiでの利用をおすすめします。端末に保存するので、通常は初回だけです。写真は送信しません。
     </p>
     <p class="mono note" data-note hidden>＊ 撮影日時が読めず、ファイルの日付で代用</p>
+    <p class="mono note" data-store-note hidden></p>
+    <p class="mono note note-lines" data-add-note hidden></p>
     <ol class="sheet" data-sheet></ol>
     <div class="next" data-next-row>
       <button class="btn" type="button" data-next>合わせる</button>
@@ -76,6 +79,8 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
   const empty = $<HTMLElement>('[data-empty]');
   const sheet = $<HTMLOListElement>('[data-sheet]');
   const note = $<HTMLElement>('[data-note]');
+  const storeNote = $<HTMLElement>('[data-store-note]');
+  const addNote = $<HTMLElement>('[data-add-note]');
   const clearBtn = $<HTMLButtonElement>('[data-clear]');
   const addLabel = $<HTMLLabelElement>('[data-add]');
   const nextRow = $<HTMLElement>('[data-next-row]');
@@ -105,6 +110,7 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     selbar.hidden = !selecting;
     sheet.classList.toggle('is-selecting', selecting);
     note.hidden = !photos.some((p) => p.dateSource === 'file');
+    renderStoreNote();
 
     if (loading) {
       summary.textContent = '';
@@ -129,6 +135,19 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     });
     sheet.replaceChildren(frag);
     renderSelection();
+  };
+
+  /** 端末に保存している枚数と量 */
+  const renderStoreNote = () => {
+    const has = state.photos.length > 0;
+    storeNote.hidden = !has || loading !== null;
+    if (!state.canSave) {
+      storeNote.textContent = 'この環境では写真を保存できません。次に開いたときは選び直しです';
+      return;
+    }
+    const saved = state.photos.filter((p) => p.storeKey);
+    const bytes = saved.reduce((n, p) => n + (p.storedBytes ?? 0), 0);
+    storeNote.textContent = `端末に保存 ${saved.length}枚 ${formatMB(bytes)}  次は「追加」で続きから`;
   };
 
   /** チェックの表示と枚数だけを更新する（一覧は作り直さない） */
@@ -166,17 +185,61 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
 
     const queue = [...images];
     const added: Photo[] = [];
+    // すでに入っている写真（保存から戻した写真を含む）は入れない
+    const known = new Set(state.photos.map((p) => p.storeKey).filter(Boolean));
+    let skipped = 0;
+    let saveFailed = 0;
     const worker = async () => {
       for (let file = queue.shift(); file; file = queue.shift()) {
         const { date, source } = await resolveDate(file);
-        const thumb = await makeThumbnail(file);
-        added.push({ id: nextId++, file, date, dateSource: source, thumb });
+        const key = photoKey(date, source, file);
+        if (known.has(key)) {
+          skipped++;
+        } else {
+          known.add(key);
+          const img = await prepareImage(file, STORE_LONG_SIDE);
+          const photo: Photo = {
+            id: newPhotoId(),
+            // 今回は元のファイルを使う（ディスク上にあり、メモリを使わない）
+            file,
+            lastModified: file.lastModified,
+            date,
+            dateSource: source,
+            thumb: img
+              ? { url: URL.createObjectURL(img.thumb), width: img.thumbWidth, height: img.thumbHeight }
+              : null,
+          };
+          if (img?.image && state.canSave) {
+            const ok = await db.put({
+              key,
+              image: img.image,
+              thumb: img.thumb,
+              thumbWidth: img.thumbWidth,
+              thumbHeight: img.thumbHeight,
+              date,
+              dateSource: source,
+              lastModified: file.lastModified,
+            });
+            if (ok) {
+              photo.storeKey = key;
+              photo.storedBytes = img.image.size + img.thumb.size;
+            } else saveFailed++;
+          }
+          added.push(photo);
+        }
         loading!.done++;
         progress.set(loading!.done, loading!.total, `読み込み中 ${loading!.done}/${loading!.total}`);
         await nextPaint();
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    if (added.some((p) => p.storeKey)) void db.requestPersist();
+
+    const msgs: string[] = [];
+    if (skipped > 0) msgs.push(`${skipped}枚は入っている写真と同じなので入れませんでした`);
+    if (saveFailed > 0) msgs.push(`${saveFailed}枚は端末に保存できませんでした（空き容量を確認してください）`);
+    addNote.hidden = msgs.length === 0;
+    addNote.textContent = msgs.join('\n');
 
     state.photos = sortPhotos([...state.photos, ...added]);
     loading = null;
@@ -196,9 +259,13 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
   root.addEventListener('change', onChange);
 
   clearBtn.addEventListener('click', () => {
-    for (const p of state.photos) releasePhoto(p);
-    state.photos = [];
+    const msg = state.photos.some((p) => p.storeKey)
+      ? `${state.photos.length}枚をすべて外し、端末に保存した分も消します。端末の写真アプリの写真は消えません。`
+      : `${state.photos.length}枚をすべて外します。`;
+    if (!window.confirm(msg)) return;
+    clearPhotos();
     selected = null;
+    addNote.hidden = true;
     root.querySelectorAll<HTMLInputElement>('input[type=file]').forEach(freshInput);
     render();
   });
@@ -221,7 +288,7 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     if (!selected || selected.size === 0) return;
     // 外した写真は解析をやり直すことになるので、まとめて外す前に一度確かめる
     // （端末の写真アプリの写真は消えない）
-    if (!window.confirm(`${selected.size}枚を一覧から外します。端末の写真は消えません。`)) return;
+    if (!window.confirm(`${selected.size}枚を一覧から外します（端末に保存した分も消します）。端末の写真アプリの写真は消えません。`)) return;
     removePhotos(selected);
     selected = null;
     render();

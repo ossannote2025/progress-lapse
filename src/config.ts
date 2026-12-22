@@ -31,6 +31,9 @@ export const MIN_TORSO_LENGTH = 0.05; // 画像の高さに対する割合
 /** 書き出し・拡大表示で写真をデコードするときの長辺の上限（iPhone のメモリ対策） */
 export const MAX_SOURCE_LONG_SIDE = 2048;
 
+/** 端末内に保存する写真の長辺。書き出しで使う大きさの上限と同じにする（それ以上は使わない） */
+export const STORE_LONG_SIDE = MAX_SOURCE_LONG_SIDE;
+
 /** 書き出しのフレームレート */
 export const OUTPUT_FPS = 30;
 /** H.264 のビットレート（bps）。静止画が多いので控えめ */

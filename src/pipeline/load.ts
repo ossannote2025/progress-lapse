@@ -12,6 +12,8 @@ import {
 const HEAD_BYTES = 512 * 1024;
 /** 一覧用サムネイルの長辺（px）。3列グリッドの1コマ × 端末の画素密度3倍 くらい。 */
 export const THUMB_LONG_SIDE = 360;
+/** 端末に保存する縮小版の JPEG 品質 */
+const STORE_JPEG_QUALITY = 0.9;
 
 async function bytes(blob: Blob): Promise<Uint8Array> {
   return new Uint8Array(await blob.arrayBuffer());
@@ -55,7 +57,7 @@ export async function resolveDate(
  * 要実機確認：iPhone Safari で縦向きの写真が横倒しにならないこと。
  * 要実機確認：HEIC のまま渡された場合に Safari でデコードできること。
  */
-export async function decodeScaled(file: File, longSide: number): Promise<HTMLCanvasElement | null> {
+export async function decodeScaled(file: Blob, longSide: number): Promise<HTMLCanvasElement | null> {
   const src = URL.createObjectURL(file);
   const img = new Image();
   try {
@@ -86,16 +88,43 @@ export function releaseCanvas(canvas: HTMLCanvasElement): void {
   canvas.width = canvas.height = 0;
 }
 
-/** 一覧用の小さなサムネイルを作り、object URL を返す。デコードできなければ null。 */
-export async function makeThumbnail(
-  file: File,
-): Promise<{ url: string; width: number; height: number } | null> {
-  const canvas = await decodeScaled(file, THUMB_LONG_SIDE);
+export function canvasToJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+}
+
+/** キャンバスを長辺 longSide 以下に縮小した新しいキャンバスを返す（元のキャンバスはそのまま）。 */
+export function shrinkCanvas(src: HTMLCanvasElement, longSide: number): HTMLCanvasElement {
+  const scale = Math.min(1, longSide / Math.max(src.width, src.height));
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(src.width * scale));
+  out.height = Math.max(1, Math.round(src.height * scale));
+  const ctx = out.getContext('2d');
+  if (ctx) {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, out.width, out.height);
+  }
+  return out;
+}
+
+/**
+ * 選んだ写真を読み込み、一覧用のサムネイルと、端末に保存する縮小版（JPEG）を作る。
+ * デコードできなければ null。
+ */
+export async function prepareImage(
+  file: Blob,
+  storeLongSide: number,
+): Promise<{ thumb: Blob; thumbWidth: number; thumbHeight: number; image: Blob | null } | null> {
+  const canvas = await decodeScaled(file, storeLongSide);
   if (!canvas) return null;
-  const { width, height } = canvas;
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/jpeg', 0.8),
-  );
-  releaseCanvas(canvas);
-  return blob ? { url: URL.createObjectURL(blob), width, height } : null;
+  try {
+    const small = shrinkCanvas(canvas, THUMB_LONG_SIDE);
+    const thumb = await canvasToJpeg(small, 0.8);
+    const { width: thumbWidth, height: thumbHeight } = small;
+    releaseCanvas(small);
+    if (!thumb) return null;
+    const image = await canvasToJpeg(canvas, STORE_JPEG_QUALITY);
+    return { thumb, thumbWidth, thumbHeight, image };
+  } finally {
+    releaseCanvas(canvas);
+  }
 }

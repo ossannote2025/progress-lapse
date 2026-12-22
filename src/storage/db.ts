@@ -1,0 +1,153 @@
+/**
+ * 選んだ写真を端末内（IndexedDB）に保存し、次に開いたときに続きから使えるようにする。
+ *
+ * - 保存先はこの端末のブラウザの中だけ。ネットワークには送らない
+ * - 元の写真ではなく、長辺 STORE_LONG_SIDE に縮小して JPEG にし直したものを保存する。
+ *   書き出しでも長辺 2048px までしか使わないので画質は変わらず、容量は元の数分の1になる。
+ *   キャンバスで描き直すので、EXIF（位置情報を含む）は保存したデータに残らない
+ * - ファイル名は保存しない（CLAUDE.md「プライバシー」5）
+ * - 保存できない環境（プライベートブラウズなど）では、これまでどおり保存せずに動く
+ *
+ * 要実機確認：iPhone Safari で、ページを閉じて開き直しても写真が残っていること。
+ * 要実機確認：Safari は、しばらくサイトを開かないと保存したデータを消すことがある（7日が目安）。
+ * navigator.storage.persist() が認められれば消されにくくなる。
+ */
+import type { CaptureDate } from '../pipeline/exif';
+import type { PoseResult } from '../pipeline/torso';
+
+const DB_NAME = 'progress-lapse';
+const DB_VERSION = 1;
+const STORE = 'photos';
+
+export interface StoredPhoto {
+  /** 同じ写真を二重に入れないための目印（photoKey） */
+  key: string;
+  /** 縮小して JPEG にし直した写真 */
+  image: Blob;
+  thumb: Blob;
+  thumbWidth: number;
+  thumbHeight: number;
+  date: CaptureDate;
+  dateSource: 'exif' | 'file';
+  lastModified: number;
+  /** 姿勢推定の結果。まだなら undefined（次に開いたとき推定し直さずに済む） */
+  pose?: PoseResult | null;
+}
+
+let opening: Promise<IDBDatabase | null> | null = null;
+
+function req<T>(r: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+function done(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('保存を中断しました'));
+  });
+}
+
+/** データベースを開く。使えない環境では null。 */
+export function openDb(): Promise<IDBDatabase | null> {
+  opening ??= new Promise<IDBDatabase | null>((resolve) => {
+    try {
+      const r = indexedDB.open(DB_NAME, DB_VERSION);
+      r.onupgradeneeded = () => {
+        if (!r.result.objectStoreNames.contains(STORE)) {
+          r.result.createObjectStore(STORE, { keyPath: 'key' });
+        }
+      };
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => resolve(null);
+      r.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return opening;
+}
+
+async function store(mode: IDBTransactionMode): Promise<{ s: IDBObjectStore; tx: IDBTransaction } | null> {
+  const db = await openDb();
+  if (!db) return null;
+  const tx = db.transaction(STORE, mode);
+  return { s: tx.objectStore(STORE), tx };
+}
+
+export async function loadAll(): Promise<StoredPhoto[]> {
+  try {
+    const t = await store('readonly');
+    if (!t) return [];
+    return await req(t.s.getAll() as IDBRequest<StoredPhoto[]>);
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+/** 1枚保存する。保存できたら true（空き容量不足などで失敗したら false）。 */
+export async function put(p: StoredPhoto): Promise<boolean> {
+  try {
+    const t = await store('readwrite');
+    if (!t) return false;
+    t.s.put(p);
+    await done(t.tx);
+    return true;
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+}
+
+/** 姿勢推定の結果だけを書き足す。 */
+export async function updatePose(key: string, pose: PoseResult | null): Promise<void> {
+  try {
+    const t = await store('readwrite');
+    if (!t) return;
+    const r = (await req(t.s.get(key))) as StoredPhoto | undefined;
+    if (r) t.s.put({ ...r, pose });
+    await done(t.tx);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+export async function remove(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  try {
+    const t = await store('readwrite');
+    if (!t) return;
+    for (const k of keys) t.s.delete(k);
+    await done(t.tx);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+export async function clearAll(): Promise<void> {
+  try {
+    const t = await store('readwrite');
+    if (!t) return;
+    t.s.clear();
+    await done(t.tx);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+/**
+ * ブラウザに「このデータを勝手に消さないで」と頼む。認められたかを返す。
+ * 要実機確認：iPhone Safari で認められるか（ホーム画面に追加すると認められやすい）。
+ */
+export async function requestPersist(): Promise<boolean> {
+  try {
+    if (await navigator.storage?.persisted?.()) return true;
+    return (await navigator.storage?.persist?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
