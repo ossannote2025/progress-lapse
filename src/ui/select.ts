@@ -2,7 +2,7 @@ import { formatDate } from '../pipeline/date';
 import { decodeScaled, makeThumbnail, releaseCanvas, resolveDate } from '../pipeline/load';
 import { type Photo, releasePhoto, sortPhotos } from '../pipeline/photos';
 import { needsPoseDownload, preloadPoseAssets } from '../pipeline/pose';
-import { removePhoto, state } from '../state';
+import { removePhotos, state } from '../state';
 import { nextPaint, ProgressView } from './progress';
 import { frame, frameDate, frameNumber } from './sheet';
 
@@ -32,6 +32,8 @@ function freshInput(old: HTMLInputElement): void {
 /** 「選ぶ」画面。写真を選んで撮影日時順に並べ、コマ一覧を表示する。戻り値は後片付けの関数。 */
 export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): () => void {
   let loading: { done: number; total: number } | null = null;
+  /** 選択モード（iPhoneの写真アプリのように、チェックを付けてまとめて外す）。null なら通常の表示 */
+  let selected: Set<number> | null = null;
 
   root.innerHTML = `
     <div class="toolbar">
@@ -39,6 +41,9 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
       <div class="actions">
         <button class="btn btn-sm" type="button" data-clear hidden>クリア</button>
         <label class="btn btn-sm" data-add hidden>追加<input type="file" accept="image/*" multiple class="visually-hidden" /></label>
+        <button class="btn btn-sm" type="button" data-select hidden>選択</button>
+        <button class="btn btn-sm" type="button" data-select-all hidden>すべて</button>
+        <button class="btn btn-sm" type="button" data-cancel hidden>キャンセル</button>
       </div>
     </div>
     <div class="empty" data-empty>
@@ -53,14 +58,15 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     <div class="next" data-next-row>
       <button class="btn" type="button" data-next>合わせる</button>
     </div>
+    <div class="selbar" data-selbar hidden>
+      <span class="mono" data-selcount></span>
+      <button class="btn btn-remove" type="button" data-remove disabled>外す</button>
+    </div>
     <dialog class="detail" data-detail>
       <div class="detail-pic" data-detail-pic></div>
       <div class="detail-body">
         <div class="mono detail-head" data-detail-head></div>
-        <form method="dialog" class="detail-actions">
-          <button class="btn btn-sm btn-remove" type="button" data-remove>この1枚を外す</button>
-          <button class="btn btn-sm">閉じる</button>
-        </form>
+        <form method="dialog"><button class="btn btn-sm">閉じる</button></form>
       </div>
     </dialog>
   `;
@@ -73,6 +79,12 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
   const clearBtn = $<HTMLButtonElement>('[data-clear]');
   const addLabel = $<HTMLLabelElement>('[data-add]');
   const nextRow = $<HTMLElement>('[data-next-row]');
+  const selectBtn = $<HTMLButtonElement>('[data-select]');
+  const selectAllBtn = $<HTMLButtonElement>('[data-select-all]');
+  const cancelBtn = $<HTMLButtonElement>('[data-cancel]');
+  const selbar = $<HTMLElement>('[data-selbar]');
+  const selcount = $<HTMLElement>('[data-selcount]');
+  const removeBtn = $<HTMLButtonElement>('[data-remove]');
   const toolbar = $<HTMLElement>('.toolbar');
   const progress = new ProgressView('progress-sticky');
   toolbar.after(progress.el);
@@ -83,13 +95,21 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     const busy = loading !== null;
     toolbar.hidden = !has;
     empty.hidden = has || busy;
-    clearBtn.hidden = !has || busy;
-    addLabel.hidden = !has || busy;
-    nextRow.hidden = !has || busy;
+    const selecting = selected !== null;
+    clearBtn.hidden = !has || busy || selecting;
+    addLabel.hidden = !has || busy || selecting;
+    selectBtn.hidden = !has || busy || selecting;
+    selectAllBtn.hidden = !selecting;
+    cancelBtn.hidden = !selecting;
+    nextRow.hidden = !has || busy || selecting;
+    selbar.hidden = !selecting;
+    sheet.classList.toggle('is-selecting', selecting);
     note.hidden = !photos.some((p) => p.dateSource === 'file');
 
     if (loading) {
       summary.textContent = '';
+    } else if (selecting) {
+      summary.textContent = '外す写真を選択';
     } else if (has) {
       const first = formatDate(photos[0]!.date);
       const last = formatDate(photos[photos.length - 1]!.date);
@@ -99,8 +119,38 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     }
 
     const frag = document.createDocumentFragment();
-    photos.forEach((p, i) => frag.append(frame(p, i)));
+    photos.forEach((p, i) => {
+      const li = frame(p, i);
+      const check = document.createElement('span');
+      check.className = 'frame-check';
+      check.setAttribute('aria-hidden', 'true');
+      li.querySelector('.frame-pic')!.append(check);
+      frag.append(li);
+    });
     sheet.replaceChildren(frag);
+    renderSelection();
+  };
+
+  /** チェックの表示と枚数だけを更新する（一覧は作り直さない） */
+  const renderSelection = () => {
+    for (const li of sheet.querySelectorAll<HTMLLIElement>('.frame')) {
+      const on = !!selected?.has(Number(li.dataset.id));
+      li.classList.toggle('is-selected', on);
+      if (selected) li.setAttribute('aria-checked', String(on));
+      else li.removeAttribute('aria-checked');
+      if (selected) li.setAttribute('role', 'checkbox');
+      else li.removeAttribute('role');
+    }
+    const n = selected?.size ?? 0;
+    selcount.textContent = n > 0 ? `${n}枚を選択中` : '写真をタップして選択';
+    removeBtn.disabled = n === 0;
+    const all = n > 0 && n === state.photos.length;
+    selectAllBtn.textContent = all ? 'すべて解除' : 'すべて';
+  };
+
+  const setSelecting = (on: boolean) => {
+    selected = on ? new Set() : null;
+    render();
   };
 
   const addFiles = async (files: File[]) => {
@@ -148,13 +198,36 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
   clearBtn.addEventListener('click', () => {
     for (const p of state.photos) releasePhoto(p);
     state.photos = [];
+    selected = null;
     root.querySelectorAll<HTMLInputElement>('input[type=file]').forEach(freshInput);
     render();
   });
 
   $<HTMLButtonElement>('[data-next]').addEventListener('click', opts.onNext);
 
-  // ---- 拡大表示（間違えて入れた写真を1枚だけ外す） ----
+  // ---- 選択して外す ----
+
+  selectBtn.addEventListener('click', () => setSelecting(true));
+  cancelBtn.addEventListener('click', () => setSelecting(false));
+
+  selectAllBtn.addEventListener('click', () => {
+    if (!selected) return;
+    if (selected.size === state.photos.length) selected.clear();
+    else for (const p of state.photos) selected.add(p.id);
+    renderSelection();
+  });
+
+  removeBtn.addEventListener('click', () => {
+    if (!selected || selected.size === 0) return;
+    // 外した写真は解析をやり直すことになるので、まとめて外す前に一度確かめる
+    // （端末の写真アプリの写真は消えない）
+    if (!window.confirm(`${selected.size}枚を一覧から外します。端末の写真は消えません。`)) return;
+    removePhotos(selected);
+    selected = null;
+    render();
+  });
+
+  // ---- 拡大表示 ----
 
   const dialog = $<HTMLDialogElement>('[data-detail]');
   const detailPic = $<HTMLElement>('[data-detail-pic]');
@@ -180,13 +253,14 @@ export function mountSelect(root: HTMLElement, opts: { onNext: () => void }): ()
     if (loading) return;
     const li = (e.target as Element).closest<HTMLLIElement>('.frame');
     const p = li && state.photos.find((q) => String(q.id) === li.dataset.id);
-    if (p) void openDetail(p);
-  });
-
-  $<HTMLButtonElement>('[data-remove]').addEventListener('click', () => {
-    if (detailId !== null) removePhoto(detailId);
-    dialog.close();
-    render();
+    if (!p) return;
+    if (selected) {
+      if (selected.has(p.id)) selected.delete(p.id);
+      else selected.add(p.id);
+      renderSelection();
+    } else {
+      void openDetail(p);
+    }
   });
 
   dialog.addEventListener('close', () => {
