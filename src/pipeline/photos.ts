@@ -5,7 +5,14 @@ import type { PoseResult } from './torso';
 
 export interface Photo {
   id: number;
-  file: File;
+  /** 写真の中身。今回選んだ写真は元のファイル、保存から戻した写真は縮小して保存したもの */
+  file: Blob;
+  /** ファイルの更新日時（並べ替え用） */
+  lastModified: number;
+  /** 端末内に保存した写真の目印（photoKey）。保存していなければ undefined */
+  storeKey?: string;
+  /** 端末内に保存した量（バイト） */
+  storedBytes?: number;
   date: CaptureDate;
   /** 'exif'：EXIF の撮影日時 / 'file'：読めなかったのでファイルの更新日時で代用 */
   dateSource: 'exif' | 'file';
@@ -51,14 +58,30 @@ export function releasePhoto(p: Photo): void {
   if (p.preview) URL.revokeObjectURL(p.preview);
 }
 
+/**
+ * 同じ写真かどうかを見分ける目印。撮影日時（秒まで）と元のファイルの大きさを使う。
+ * ファイル名は使わない（保存もしない）。撮影日時が読めなかった写真は更新日時で代わりにする。
+ * 要実機確認：iPhone で同じ写真を選び直したとき、毎回同じ大きさで渡されること
+ * （HEIC → JPEG の変換で大きさが変わると、同じ写真でも別の写真として入る）。
+ */
+export function photoKey(
+  date: CaptureDate,
+  dateSource: 'exif' | 'file',
+  file: { size: number; lastModified: number },
+): string {
+  return dateSource === 'exif'
+    ? `e${dateSortKey(date)}-${file.size}`
+    : `f${file.lastModified}-${file.size}`;
+}
+
 /** 撮影日時の古い順。同じ日時ならファイルの更新日時、最後に選んだ順。 */
-export function sortPhotos<
-  T extends { id: number; date: CaptureDate; file: { lastModified: number } },
->(photos: T[]): T[] {
+export function sortPhotos<T extends { id: number; date: CaptureDate; lastModified: number }>(
+  photos: T[],
+): T[] {
   return [...photos].sort(
     (a, b) =>
       dateSortKey(a.date) - dateSortKey(b.date) ||
-      a.file.lastModified - b.file.lastModified ||
+      a.lastModified - b.lastModified ||
       a.id - b.id,
   );
 }

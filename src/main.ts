@@ -1,6 +1,7 @@
 import './style.css';
 import { mountAlign } from './ui/align';
 import { mountSelect } from './ui/select';
+import { restoreSaved } from './state';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app が見つかりません');
@@ -51,4 +52,7 @@ function go(step: Step): void {
   }
 }
 
-go('select');
+// 前回までに保存した写真を読み戻してから「選ぶ」を開く
+restoreSaved()
+  .catch((e) => console.error(e))
+  .finally(() => go('select'));

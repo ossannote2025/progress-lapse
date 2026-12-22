@@ -7,6 +7,7 @@ import { drawAligned, outputCanvas, renderAlignedPreview } from '../pipeline/ren
 import type { PoseResult, TorsoPoint } from '../pipeline/torso';
 import { formatMB } from '../pipeline/eta';
 import { removePhoto, state } from '../state';
+import { updatePose } from '../storage/db';
 import { nextPaint, ProgressView } from './progress';
 import {
   alignedOverlay,
@@ -142,30 +143,33 @@ export function mountAlign(
       return;
     }
     renderSummary();
-    progress.busy('解析の準備中');
-    let delegate: string;
-    try {
-      delegate = (
-        await loadPoseLandmarker((p) => {
-          if (p.phase === 'download') {
-            // 初回だけ約20MBを読み込む（2回目からは端末に保存したものを使う）
-            progress.set(p.loaded, p.total, '解析用データを受信中', `${formatMB(p.loaded)} / ${formatMB(p.total)}`);
-          } else {
-            progress.busy('解析の準備中');
-          }
-        })
-      ).delegate;
-    } catch (e) {
-      console.error(e);
-      progress.hide();
-      errorEl.hidden = false;
-      errorEl.textContent = '解析用データを読み込めませんでした。通信状態を確認して、ページを再読み込みしてください。';
-      return;
+    // 姿勢推定が要るのは、まだ推定していない写真だけ（保存から戻した写真は結果も保存してある）
+    let delegate = '';
+    if (todo.some((p) => p.pose === undefined)) {
+      progress.busy('解析の準備中');
+      try {
+        delegate = (
+          await loadPoseLandmarker((p) => {
+            if (p.phase === 'download') {
+              // 初回だけ約20MBを読み込む（2回目からは端末に保存したものを使う）
+              progress.set(p.loaded, p.total, '解析用データを受信中', `${formatMB(p.loaded)} / ${formatMB(p.total)}`);
+            } else {
+              progress.busy('解析の準備中');
+            }
+          })
+        ).delegate;
+      } catch (e) {
+        console.error(e);
+        progress.hide();
+        errorEl.hidden = false;
+        errorEl.textContent = '解析用データを読み込めませんでした。通信状態を確認して、ページを再読み込みしてください。';
+        return;
+      }
     }
     // 1枚ずつ順に処理する（大きな写真を同時にデコードしない）
     progress.restart();
     let n = 0;
-    const label = () => `解析中 ${n}/${todo.length}  ${delegate}`;
+    const label = () => `解析中 ${n}/${todo.length}${delegate ? `  ${delegate}` : ''}`;
     progress.set(0, todo.length, label());
     await nextPaint();
     for (const p of todo) {
@@ -182,7 +186,10 @@ export function mountAlign(
         p.preview = null;
       } else {
         try {
-          if (p.pose === undefined) p.pose = await detectTorso(canvas);
+          if (p.pose === undefined) {
+            p.pose = await detectTorso(canvas);
+            if (p.storeKey) void updatePose(p.storeKey, p.pose);
+          }
           p.align = computeAlign(p.pose, canvas.width / canvas.height);
           p.preview = await renderAlignedPreview(canvas, p.align.transform, PREVIEW_SCALE);
         } catch (e) {

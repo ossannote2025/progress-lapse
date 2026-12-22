@@ -22,7 +22,7 @@ import { drawAligned, outputCanvas } from './render';
 import { buildTimeline, type FrameSpec, frameAt, type Timeline } from './timeline';
 
 export interface ExportItem {
-  file: File;
+  file: Blob;
   transform: Similarity;
   /** 写真の縦横比（幅 / 高さ） */
   aspect: number;

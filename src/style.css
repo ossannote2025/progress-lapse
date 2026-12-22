@@ -181,15 +181,26 @@ label.btn {
 
 .toolbar .actions {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
 }
 
+.toolbar .actions .btn {
+  white-space: nowrap;
+}
+
+/* 狭い画面ではボタンではなく枚数・日付の方を折り返す */
 .summary {
-  white-space: pre;
+  min-width: 0;
+  white-space: pre-wrap;
 }
 
 .note {
   margin: 0 16px 8px;
+}
+
+.note-lines {
+  white-space: pre-line;
 }
 
 .data-note {

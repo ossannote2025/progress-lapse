@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureDateFromMillis, dateSortKey, formatDate } from '../src/pipeline/date';
-import { photoStatus, sortPhotos } from '../src/pipeline/photos';
+import { photoKey, photoStatus, sortPhotos } from '../src/pipeline/photos';
 
 const D = (y: number, mo: number, d: number, h = 0) => ({
   year: y, month: mo, day: d, hour: h, minute: 0, second: 0,
@@ -31,7 +31,7 @@ describe('captureDateFromMillis', () => {
 describe('sortPhotos', () => {
   it('撮影日時 → 更新日時 → 選んだ順', () => {
     const p = (id: number, date: ReturnType<typeof D>, lastModified = 0) => ({
-      id, date, file: { lastModified },
+      id, date, lastModified,
     });
     const sorted = sortPhotos([
       p(0, D(2026, 3, 1)),
@@ -69,5 +69,26 @@ describe('photoStatus', () => {
         align: { transform: t, source: 'auto', suspicious: false },
       }),
     ).toBe('review');
+  });
+});
+
+describe('photoKey', () => {
+  it('撮影日時と大きさが同じなら同じ目印（更新日時は見ない）', () => {
+    const d = D(2026, 12, 20, 9);
+    expect(photoKey(d, 'exif', { size: 100, lastModified: 1 })).toBe(
+      photoKey(d, 'exif', { size: 100, lastModified: 2 }),
+    );
+  });
+  it('大きさか撮影日時が違えば別の目印', () => {
+    const d = D(2026, 12, 20, 9);
+    const k = photoKey(d, 'exif', { size: 100, lastModified: 1 });
+    expect(photoKey(d, 'exif', { size: 101, lastModified: 1 })).not.toBe(k);
+    expect(photoKey(D(2026, 12, 20, 10), 'exif', { size: 100, lastModified: 1 })).not.toBe(k);
+  });
+  it('撮影日時が読めなければ更新日時で見分ける', () => {
+    const d = D(2026, 12, 20);
+    expect(photoKey(d, 'file', { size: 100, lastModified: 1 })).not.toBe(
+      photoKey(d, 'file', { size: 100, lastModified: 2 }),
+    );
   });
 });
