@@ -31,6 +31,8 @@ export interface ExportItem {
   aspect: number;
   /** 画面に出す日付（「2026.12.20」） */
   dateLabel: string;
+  /** 画面に出す体重（「62.5kg」）。入れていなければ null */
+  weightLabel: string | null;
 }
 
 export interface ExportSettings {
@@ -38,6 +40,7 @@ export interface ExportSettings {
   fade: number;
   endHold: number;
   showDate: boolean;
+  showWeight: boolean;
   /** 背景をそのまま残す / ぼかす / 単色にする */
   background: BackgroundMode;
 }
@@ -170,15 +173,17 @@ class FrameCache {
   }
 }
 
-const DATE_FONT = '600 52px "IBM Plex Sans JP", sans-serif';
+/** 日付と体重の行の間隔（px） */
+const LABEL_LINE = 68;
+const LABEL_FONT = '600 52px "IBM Plex Sans JP", sans-serif';
 
-/** 1フレーム分を描く（下の写真 → フェード中なら上の写真 → 日付）。 */
+/** 1フレーム分を描く（下の写真 → フェード中なら上の写真 → 日付・体重）。 */
 function compose(
   ctx: CanvasRenderingContext2D,
   cache: FrameCache,
   items: ExportItem[],
   spec: FrameSpec,
-  showDate: boolean,
+  settings: ExportSettings,
 ): void {
   ctx.globalAlpha = 1;
   ctx.drawImage(cache.get(spec.from), 0, 0);
@@ -187,16 +192,21 @@ function compose(
     ctx.drawImage(cache.get(spec.to), 0, 0);
     ctx.globalAlpha = 1;
   }
-  if (showDate) {
-    const i = spec.to !== null && spec.alpha >= 0.5 ? spec.to : spec.from;
+  const item = items[spec.to !== null && spec.alpha >= 0.5 ? spec.to : spec.from]!;
+  // 下から順に積む。体重だけなら日付の位置に出す
+  const lines = [
+    settings.showDate ? item.dateLabel : null,
+    settings.showWeight ? item.weightLabel : null,
+  ].filter((t) => t !== null);
+  if (lines.length > 0) {
     ctx.save();
-    ctx.font = DATE_FONT;
+    ctx.font = LABEL_FONT;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
     ctx.shadowBlur = 12;
     ctx.fillStyle = '#fff';
-    ctx.fillText(items[i]!.dateLabel, OUTPUT_WIDTH - 64, OUTPUT_HEIGHT - 96);
+    lines.forEach((t, k) => ctx.fillText(t, OUTPUT_WIDTH - 64, OUTPUT_HEIGHT - 96 - k * LABEL_LINE));
     ctx.restore();
   }
 }
@@ -210,7 +220,9 @@ export async function exportVideo(
 ): Promise<ExportResult> {
   if (items.length === 0) throw new Error('写真がありません');
   // キャンバスは Web フォントの読み込みを待たないので、描く前に読み込んでおく（失敗したら標準のフォント）
-  if (settings.showDate) await document.fonts.load(DATE_FONT, '0123456789.').catch(() => {});
+  if (settings.showDate || settings.showWeight) {
+    await document.fonts.load(LABEL_FONT, '0123456789.kg').catch(() => {});
+  }
   const tl = makeTimeline(items.length, settings);
   const canvas = outputCanvas(1);
   const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -218,7 +230,7 @@ export async function exportVideo(
   try {
     if (settings.background !== 'keep') await setPersonMasks(true);
     const run = method === 'webcodecs' ? encodeWithWebCodecs : encodeWithMediaRecorder;
-    const r = await run(tl, canvas, (spec) => compose(ctx, cache, items, spec, settings.showDate), cache, cb);
+    const r = await run(tl, canvas, (spec) => compose(ctx, cache, items, spec, settings), cache, cb);
     return { ...r, method, duration: tl.duration, fullyBlurred: cache.fullyBlurred };
   } finally {
     cache.clear();

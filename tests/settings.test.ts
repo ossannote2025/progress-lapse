@@ -6,6 +6,7 @@ const defaults = {
   fade: 0.2,
   endHold: 1.0,
   showDate: true,
+  showWeight: false,
   includeNoPerson: false,
   background: 'keep',
 };
@@ -17,6 +18,7 @@ describe('parseExportSettings', () => {
       fade: 0,
       endHold: 2,
       showDate: false,
+      showWeight: true,
       includeNoPerson: true,
       background: 'blur',
     };

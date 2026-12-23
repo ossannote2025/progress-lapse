@@ -9,6 +9,7 @@ import { alignAll, autoAlign, personalHeadRatio } from '../pipeline/autoalign';
 import { formatDate, fromInputValue, toInputValue } from '../pipeline/date';
 import { releaseCanvas } from '../pipeline/load';
 import { type Photo, photoAspect, setManualDate, sortPhotos } from '../pipeline/photos';
+import { parseWeight } from '../pipeline/weight';
 import { removePhoto, state } from '../state';
 import * as db from '../storage/db';
 import { createPlane, decodeForPlane, photoTransform, place, thumbPlane } from './frame';
@@ -21,7 +22,7 @@ const BODY_CENTER = { x: TARGET_HIP_MID.x, y: (TARGET_HEAD.y + TARGET_HIP_MID.y)
 const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
 /**
- * 手動で位置と日付を直す画面。見比べる写真 ref の上に、直す写真 p を半透明で重ねる。
+ * 手動で位置・日付・体重を直す画面。見比べる写真 ref の上に、直す写真 p を半透明で重ねる。
  * onChange は、保存または削除で内容が変わったときに呼ぶ。
  */
 export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: boolean) => void): void {
@@ -35,7 +36,7 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
   const canvases: HTMLCanvasElement[] = [];
 
   const dialog = openScreen(
-    '位置と日付を直す',
+    '位置・日付・体重を直す',
     `
     <div class="adjust-stage" data-stage tabindex="0" role="application"
       aria-label="写真の位置。矢印キーでも動かせます"></div>
@@ -46,8 +47,12 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
       <label class="slider"><span>傾き</span>
         <input type="range" min="-30" max="30" step="0.1" data-rot /></label>
       <div class="slider"><span aria-hidden="true">日付</span>
-        <input class="date-input" type="datetime-local" required aria-label="日付" data-date />
+        <input class="text-input" type="datetime-local" required aria-label="日付" data-date />
         <button class="link" type="button" data-date-reset aria-label="元の日付に戻す" hidden>元に戻す</button></div>
+      <label class="slider"><span>体重</span>
+        <input class="text-input" type="text" inputmode="decimal" autocomplete="off" maxlength="8"
+          placeholder="未入力" data-weight /><span>kg</span></label>
+      <p role="alert" data-weight-error hidden>体重は 20〜300 の数字で入れてください（例：62.5）</p>
       <div class="links">
         <button class="link" type="button" data-auto>自動の位置に戻す</button>
         <button class="link" type="button" data-remove>この写真を削除</button>
@@ -94,6 +99,13 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
     if (dateInput.value === toInputValue(p.date)) return p.date;
     return fromInputValue(dateInput.value) ?? undefined;
   };
+
+  // ---- 体重 ----
+
+  const weightInput = $<HTMLInputElement>('[data-weight]');
+  const weightError = $<HTMLElement>('[data-weight-error]');
+  weightInput.value = p.weight?.toFixed(1) ?? '';
+  weightInput.addEventListener('input', () => (weightError.hidden = true));
 
   if (ref) stage.append(thumbPlane(ref));
   const top = thumbPlane(p);
@@ -196,14 +208,21 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
   });
   $('[data-cancel]').addEventListener('click', () => dialog.close());
   $<HTMLButtonElement>('[data-save]').addEventListener('click', async (e) => {
+    const weight = parseWeight(weightInput.value);
+    if (weight === null) {
+      weightError.hidden = false;
+      weightInput.focus();
+      return;
+    }
     (e.currentTarget as HTMLButtonElement).disabled = true;
+    p.weight = weight;
     p.manual = isAuto ? undefined : current;
     const date = manualDate();
     setManualDate(p, date);
     state.photos = sortPhotos(state.photos);
     alignAll(state.photos);
     const saved = p.storeKey
-      ? await db.patch(p.storeKey, { manual: p.manual, manualDate: date })
+      ? await db.patch(p.storeKey, { manual: p.manual, manualDate: date, weight })
       : true;
     dialog.close();
     onChange(!saved);
