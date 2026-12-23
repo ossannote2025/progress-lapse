@@ -16,16 +16,16 @@ type Pt = [number, number];
 
 /** 出力キャンバスの px で体を描いた、正面向きの人（体の左は画面の右）。 */
 const BODY = {
-  leftEar: [580, 607],
-  rightEar: [500, 607],
-  leftShoulder: [680, 800],
-  rightShoulder: [400, 800],
-  leftElbow: [760, 1000],
-  rightElbow: [320, 1000],
-  leftWrist: [780, 1180],
-  rightWrist: [300, 1180],
-  leftHip: [620, 1260],
-  rightHip: [460, 1260],
+  leftEar: [580, 550],
+  rightEar: [500, 550],
+  leftShoulder: [700, 772],
+  rightShoulder: [380, 772],
+  leftElbow: [790, 1000],
+  rightElbow: [290, 1000],
+  leftWrist: [810, 1180],
+  rightWrist: [270, 1180],
+  leftHip: [630, 1300],
+  rightHip: [450, 1300],
 } satisfies Record<keyof typeof LM, Pt>;
 
 function detect(
@@ -50,15 +50,15 @@ describe('toGuideBody', () => {
     expect(ref.top.x).toBeCloseTo(TARGET_HEAD.x);
     expect(ref.top.y).toBeCloseTo(TARGET_HEAD.y);
     expect(ref.hip.y).toBeCloseTo(TARGET_HIP_MID.y);
-    expect(ref.arms.left.elbow!.x).toBeCloseTo(320);
-    expect(ref.arms.right.wrist!.x).toBeCloseTo(780);
+    expect(ref.arms.left.elbow!.x).toBeCloseTo(290);
+    expect(ref.arms.right.wrist!.x).toBeCloseTo(810);
   });
   it('位置合わせした写真は、どこに写っていても目標の位置に来る', () => {
     const d = detect(([x, y]) => [x * 0.6 + 200, y * 0.6 + 100]);
     const t = alignBody(d.pose.torso!, d.pose.head, LIVE_ASPECT)!.transform;
     const g = toGuideBody(d, LIVE_ASPECT, t)!;
     expect(g.hip.y).toBeCloseTo(TARGET_HIP_MID.y);
-    expect(g.arms.left.wrist!.x).toBeCloseTo(300);
+    expect(g.arms.left.wrist!.x).toBeCloseTo(270);
     expect(g.arms.left.wrist!.y).toBeCloseTo(1180);
   });
   it('手動で動かしたお手本では、目標も一緒に動く', () => {
@@ -75,14 +75,14 @@ describe('toGuideBody', () => {
 
 describe('extractArms', () => {
   it('鏡で左右が反転しても、画面の左の腕は left になる', () => {
-    const g = body(([x, y]) => [OUTPUT_WIDTH - x, y], { leftWrist: [780, 700] });
-    expect(g.arms.left.wrist!.x).toBeCloseTo(300);
+    const g = body(([x, y]) => [OUTPUT_WIDTH - x, y], { leftWrist: [810, 700] });
+    expect(g.arms.left.wrist!.x).toBeCloseTo(270);
     expect(g.arms.left.wrist!.y).toBeCloseTo(700);
   });
 });
 
 describe('checkGuide', () => {
-  const zoom = (s: number) => ([x, y]: Pt): Pt => [540 + (x - 540) * s, 930 + (y - 930) * s];
+  const zoom = (s: number) => ([x, y]: Pt): Pt => [540 + (x - 540) * s, 925 + (y - 925) * s];
 
   it('同じ姿勢なら合っている', () => {
     expect(check()).toEqual({ position: null, arms: [], armsChecked: true });
@@ -99,8 +99,8 @@ describe('checkGuide', () => {
     expect(guideText(low)).toBe('スマホを少し下げてください');
     const r = (10 * Math.PI) / 180;
     const rot = ([x, y]: Pt): Pt => [
-      540 + (x - 540) * Math.cos(r) - (y - 933) * Math.sin(r),
-      933 + (x - 540) * Math.sin(r) + (y - 933) * Math.cos(r),
+      540 + (x - 540) * Math.cos(r) - (y - 925) * Math.sin(r),
+      925 + (x - 540) * Math.sin(r) + (y - 925) * Math.cos(r),
     ];
     expect(check(rot).position).toBe('tilt');
   });
@@ -108,7 +108,7 @@ describe('checkGuide', () => {
     expect(check((p) => [zoom(0.8)(p)[0] + 90, zoom(0.8)(p)[1]]).arms).toEqual([]);
   });
   it('腕を動かす向きを画面の左右で伝える', () => {
-    const down = check(undefined, { rightWrist: [300, 1330] });
+    const down = check(undefined, { rightWrist: [270, 1330] });
     expect(down.arms).toEqual([{ side: 'left', part: 'wrist', move: 'up' }]);
     expect(guideText(down)).toBe('画面の左の手をもう少し上へ');
     expect(check(undefined, { leftElbow: [640, 1000] }).arms[0]).toEqual({
@@ -116,7 +116,7 @@ describe('checkGuide', () => {
       part: 'elbow',
       move: 'out',
     });
-    expect(check(undefined, { rightElbow: [200, 1000] }).arms[0]!.move).toBe('in');
+    expect(check(undefined, { rightElbow: [180, 1000] }).arms[0]!.move).toBe('in');
   });
   it('腕が見えていない、またはお手本がないときは、腕も合っているとは言わない', () => {
     const c = check(undefined, {}, ['leftWrist']);

@@ -1,3 +1,4 @@
+import { fromStored } from './pipeline/align';
 import { alignAll } from './pipeline/autoalign';
 import { type Photo, releasePhoto, sortPhotos } from './pipeline/photos';
 import * as db from './storage/db';
@@ -35,7 +36,7 @@ export async function restoreSaved(): Promise<void> {
     original: { date: r.date, source: r.dateSource },
     thumb: { url: URL.createObjectURL(r.thumb), width: r.thumbWidth, height: r.thumbHeight },
     pose: r.pose,
-    manual: r.manual,
+    manual: r.manual && fromStored(r.manual),
     weight: r.weight,
   }));
   state.photos = sortPhotos([...state.photos, ...restored]);

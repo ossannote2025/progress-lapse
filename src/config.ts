@@ -18,10 +18,18 @@ export const OUTPUT_HEIGHT = 1440;
  * どの写真も、体の中心線（肩の中点と腰の中点を通る線）が縦にまっすぐになり、
  * 頭（両耳の中点の高さ）と腰の中点がここに来るように拡大縮小・回転・平行移動する。
  * 肩幅や腰幅は体型で変わるので基準にしない（変化はそのまま映る）。
+ * 体をできるだけ大きく見せつつ、スマホを構えて横に張ったひじが左右で切れない大きさにしている。
  * 縦の位置は、頭から腰下までの 3:4 の写真で上下に黒い余白が出にくいように決めている。
  */
-export const TARGET_HEAD = { x: 540, y: 607 } as const;
-export const TARGET_HIP_MID = { x: 540, y: 1260 } as const;
+export const TARGET_HEAD = { x: 540, y: 550 } as const;
+export const TARGET_HIP_MID = { x: 540, y: 1300 } as const;
+
+/**
+ * 端末内に保存する「手動で直した位置」の基準の配置。
+ * 上の基準の配置を変えても、保存済みの位置をほかの写真とそろえ直せるように、保存する値はこの配置のまま変えない。
+ */
+export const STORED_HEAD = { x: 540, y: 607 } as const;
+export const STORED_HIP_MID = { x: 540, y: 1260 } as const;
 
 /**
  * 自動合わせの結果が怪しいとみなす条件（満たせば「要確認」にする）。
@@ -76,9 +84,9 @@ export const LIVE_ANALYSIS_GAP_MS = 80;
 
 /**
  * 撮影のお手本と「合っている」とみなす範囲。長さは出力キャンバス（1080×1440）の px。
- * 頭〜腰が 653px なので、80px はおよそ 9cm。撮ったあとに自動で合わせるので、厳しくしすぎない。
+ * 頭〜腰が 750px なので、90px はおよそ 9cm。撮ったあとに自動で合わせるので、厳しくしすぎない。
  */
-export const GUIDE_TOLERANCE = { scale: 0.07, x: 50, y: 60, tiltDeg: 5, arm: 80 } as const;
+export const GUIDE_TOLERANCE = { scale: 0.07, x: 55, y: 70, tiltDeg: 5, arm: 90 } as const;
 
 /** 撮影画面で切り替えられるタイマー（秒）。0 はなし */
 export const TIMER_CHOICES = [0, 3, 10] as const;
