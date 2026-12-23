@@ -74,6 +74,35 @@ function woff2Only(): Plugin {
 }
 
 /**
+ * src/sw.js に、端末に保存するファイルの一覧を埋めて sw.js として出力する。
+ * フォントは数が多いので一覧に入れず、使った分だけを sw.js が保存する。
+ * 一覧はファイル名のハッシュを含むので、アプリが変われば sw.js も変わり、ブラウザが更新に気づく。
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: 'progress-lapse-sw',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const files = [
+        './',
+        'manifest.webmanifest',
+        'icons/icon-192.png',
+        'mediapipe/wasm/vision_wasm_internal.js',
+        ...Object.keys(bundle)
+          .filter((f) => /\.(js|css)$/.test(f))
+          .sort(),
+      ];
+      const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: source.replace('self.__PRECACHE__', JSON.stringify(files)),
+      });
+    },
+  };
+}
+
+/**
  * MediaPipe の WASM とモデルの大きさ（バイト）と中身のハッシュ。
  * 大きさは読み込みの進み具合を出すため、ハッシュは端末に保存したデータが古くないかを見分けるために使う。
  * GitHub Pages は圧縮して配信するので、Content-Length からは展開後の大きさがわからない。
@@ -93,10 +122,10 @@ const MEDIAPIPE_FILES = {
 };
 
 // GitHub Pages では https://<ユーザー名>.github.io/progress-lapse/ で配信されるため、
-// base をリポジトリ名に合わせる。開発サーバーでは / のまま。
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/progress-lapse/' : '/',
-  plugins: [csp(), woff2Only()],
+// base をリポジトリ名に合わせる（ビルドしたものを見る preview も同じ）。開発サーバーでは / のまま。
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/progress-lapse/' : '/',
+  plugins: [csp(), woff2Only(), serviceWorker()],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
     __BUILD_INFO__: JSON.stringify(buildInfo),
