@@ -1,5 +1,6 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { MAX_POSES, VISIBILITY_THRESHOLD } from '../config';
+import type { PersonMask } from './background';
 import { assetSize, assetsSaved, loadAsset } from './assets';
 import { type Arms, evaluatePoses, extractArms, pickLargestPose, type PoseResult } from './torso';
 
@@ -150,6 +151,35 @@ export async function detectTorso(image: HTMLCanvasElement): Promise<PoseResult>
   const { lm } = await loadPoseLandmarker();
   const result = lm.detect(image);
   return evaluatePoses(result.landmarks, image.width / image.height, VISIBILITY_THRESHOLD);
+}
+
+let masksOn = false;
+
+/** 人物マスクを出すかを切り替える。ふだんは要らず、遅くなるので、使う間だけ出す。 */
+export async function setPersonMasks(on: boolean): Promise<void> {
+  if (masksOn === on) return;
+  const { lm } = await loadPoseLandmarker();
+  await lm.setOptions({ outputSegmentationMasks: on });
+  masksOn = on;
+}
+
+/**
+ * 本人（一番大きく写っている人）だけの人物マスクを取る。見つからなければ null。
+ * 先に setPersonMasks(true) を済ませておくこと。
+ * 要実機確認：iPhone Safari でマスクを読み出せること（GPU からの読み出し）。
+ */
+export async function segmentPerson(image: HTMLCanvasElement): Promise<PersonMask | null> {
+  const { lm } = await loadPoseLandmarker();
+  const result = lm.detect(image);
+  try {
+    const i = pickLargestPose(result.landmarks, image.width / image.height);
+    if (i < 0) return null;
+    const mask = result.segmentationMasks?.[i];
+    if (!mask) throw new Error('人物の切り出しを使えません');
+    return { data: mask.getAsFloat32Array().slice(), width: mask.width, height: mask.height };
+  } finally {
+    result.close();
+  }
 }
 
 /** 撮影のお手本用：頭と胴に加えて、同じ人の腕の位置も取る。先に loadPoseLandmarker を済ませておくこと。 */

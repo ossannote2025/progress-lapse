@@ -10,6 +10,7 @@
  */
 import { BufferTarget, CanvasSource, canEncodeVideo, Mp4OutputFormat, Output } from 'mediabunny';
 import {
+  ANALYSIS_LONG_SIDE,
   MAX_SOURCE_LONG_SIDE,
   OUTPUT_BITRATE,
   OUTPUT_FPS,
@@ -17,7 +18,9 @@ import {
   OUTPUT_WIDTH,
 } from '../config';
 import { type Similarity, sourceLongSideFor } from './align';
-import { decodeScaled, releaseCanvas } from './load';
+import { type BackgroundMode, drawWithBackground } from './background';
+import { decodeScaled, releaseCanvas, shrinkCanvas } from './load';
+import { segmentPerson, setPersonMasks } from './pose';
 import { drawAligned, outputCanvas } from './render';
 import { buildTimeline, type FrameSpec, frameAt, type Timeline } from './timeline';
 
@@ -35,6 +38,8 @@ export interface ExportSettings {
   fade: number;
   endHold: number;
   showDate: boolean;
+  /** 背景をそのまま残す / ぼかす / 単色にする */
+  background: BackgroundMode;
 }
 
 export type ExportMethod = 'webcodecs' | 'mediarecorder';
@@ -45,7 +50,11 @@ export interface ExportResult {
   extension: string;
   method: ExportMethod;
   duration: number;
+  /** 背景を隠すとき、本人を切り出せず写真全体をぼかした枚数 */
+  fullyBlurred: number;
 }
+
+type Encoded = Pick<ExportResult, 'blob' | 'mimeType' | 'extension'>;
 
 export interface ExportCallbacks {
   onProgress?: (done: number, total: number) => void;
@@ -95,12 +104,24 @@ function pickRecorderMimeType(): string | null {
 }
 
 /** 写真を位置合わせして 1080×1440 のキャンバスに描く（元の写真はすぐ解放する）。 */
-async function renderItem(item: ExportItem): Promise<HTMLCanvasElement> {
+async function renderItem(
+  item: ExportItem,
+  background: BackgroundMode,
+  onFullyBlurred: () => void,
+): Promise<HTMLCanvasElement> {
   const out = outputCanvas(1);
   const ctx = out.getContext('2d')!;
   const longSide = sourceLongSideFor(item.transform, item.aspect, MAX_SOURCE_LONG_SIDE);
   const src = await decodeScaled(item.file, longSide);
-  if (src) {
+  if (src && background !== 'keep') {
+    // ここで失敗したら書き出し全体を止める（背景が残ったまま動画に入れない）
+    const small = shrinkCanvas(src, ANALYSIS_LONG_SIDE);
+    const mask = await segmentPerson(small);
+    releaseCanvas(small);
+    if (!mask) onFullyBlurred();
+    drawWithBackground(ctx, src, mask, item.transform, background);
+    releaseCanvas(src);
+  } else if (src) {
     drawAligned(ctx, src, src.height, item.transform);
     releaseCanvas(src);
   } else {
@@ -113,7 +134,12 @@ async function renderItem(item: ExportItem): Promise<HTMLCanvasElement> {
 /** 使う写真だけを描いて持っておく小さなキャッシュ（最大2枚）。 */
 class FrameCache {
   private cache = new Map<number, HTMLCanvasElement>();
-  constructor(private items: ExportItem[]) {}
+  /** 本人を切り出せず、写真全体をぼかした枚数 */
+  fullyBlurred = 0;
+  constructor(
+    private items: ExportItem[],
+    private background: BackgroundMode,
+  ) {}
 
   has(spec: FrameSpec): boolean {
     return this.cache.has(spec.from) && (spec.to === null || this.cache.has(spec.to));
@@ -128,7 +154,9 @@ class FrameCache {
       }
     }
     for (const i of spec.to === null ? [spec.from] : [spec.from, spec.to]) {
-      if (!this.cache.has(i)) this.cache.set(i, await renderItem(this.items[i]!));
+      if (this.cache.has(i)) continue;
+      const c = await renderItem(this.items[i]!, this.background, () => this.fullyBlurred++);
+      this.cache.set(i, c);
     }
   }
 
@@ -186,14 +214,16 @@ export async function exportVideo(
   const tl = makeTimeline(items.length, settings);
   const canvas = outputCanvas(1);
   const ctx = canvas.getContext('2d', { alpha: false })!;
-  const cache = new FrameCache(items);
+  const cache = new FrameCache(items, settings.background);
   try {
+    if (settings.background !== 'keep') await setPersonMasks(true);
     const run = method === 'webcodecs' ? encodeWithWebCodecs : encodeWithMediaRecorder;
     const r = await run(tl, canvas, (spec) => compose(ctx, cache, items, spec, settings.showDate), cache, cb);
-    return { ...r, method, duration: tl.duration };
+    return { ...r, method, duration: tl.duration, fullyBlurred: cache.fullyBlurred };
   } finally {
     cache.clear();
     releaseCanvas(canvas);
+    if (settings.background !== 'keep') await setPersonMasks(false).catch(() => {});
   }
 }
 
@@ -205,7 +235,7 @@ async function encodeWithWebCodecs(
   draw: Draw,
   cache: FrameCache,
   cb: ExportCallbacks,
-): Promise<Omit<ExportResult, 'method' | 'duration'>> {
+): Promise<Encoded> {
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
   const source = new CanvasSource(canvas, {
@@ -249,7 +279,7 @@ async function encodeWithMediaRecorder(
   draw: Draw,
   cache: FrameCache,
   cb: ExportCallbacks,
-): Promise<Omit<ExportResult, 'method' | 'duration'>> {
+): Promise<Encoded> {
   const mimeType = pickRecorderMimeType();
   if (!mimeType) throw new Error('この端末では動画を書き出せません');
   const stream = canvas.captureStream(0);

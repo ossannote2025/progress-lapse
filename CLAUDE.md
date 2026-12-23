@@ -25,7 +25,7 @@
 
 - Vite + TypeScript（strict）。UIフレームワークは使わないか、使うならPreactのような軽量なものにとどめる（使う場合は理由を書く）
 - 姿勢推定：`@mediapipe/tasks-vision` の PoseLandmarker
-- 人物の切り出し（v0.2）：同じパッケージの ImageSegmenter
+- 人物の切り出し（v0.2）：PoseLandmarker の人物マスク（`outputSegmentationMasks`）。ImageSegmenter と違って人ごとに切り出せるので、ほかの人が残らず、モデルの追加も要らない
 - 動画の書き出し：WebCodecs の VideoEncoder（H.264）＋ MP4マルチプレクサ
   - マルチプレクサのライブラリは、採用前に「メンテナンスされているか」「ライセンス」を確認し、結果をPRかコミットメッセージに書く
   - iPhone Safariで VideoEncoder が使えない、またはH.264の設定が通らない場合は、`canvas.captureStream()` ＋ MediaRecorder にフォールバックする

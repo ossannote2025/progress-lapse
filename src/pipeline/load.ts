@@ -54,7 +54,7 @@ export async function resolveDate(
  *
  * createImageBitmap ではなく <img> でデコードしているのは、<img> は主要ブラウザで
  * EXIF Orientation を反映することが決まっているため（CSS image-orientation: from-image が既定）。
- * 要実機確認：iPhone Safari で縦向きの写真が横倒しにならないこと。
+ * 実機確認済み（iPhone、2026-12-23）：縦向きの写真が横倒しにならない。
  * 要実機確認：HEIC のまま渡された場合に Safari でデコードできること。
  */
 export async function decodeScaled(file: Blob, longSide: number): Promise<HTMLCanvasElement | null> {

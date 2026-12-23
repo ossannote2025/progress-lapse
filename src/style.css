@@ -582,6 +582,45 @@ form .slider span {
   accent-color: var(--main);
 }
 
+.radios {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--soft);
+}
+
+/* legend は枠の上に置かれて flex に並ばないので、左に寄せて同じ行にする */
+.radios legend {
+  float: left;
+  padding: 0;
+}
+
+.radios label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.radios input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--main);
+}
+
+[data-bg-note] {
+  padding: 8px 0;
+}
+
+[data-result-info] {
+  white-space: pre-line;
+}
+
 form[inert] {
   opacity: 0.5;
 }
