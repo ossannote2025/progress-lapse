@@ -93,4 +93,4 @@ iPhoneの実機で試す場合は、mainブランチにpushするとGitHub Pages
 
 ## ライセンス
 
-MIT License（予定）。同梱しているサードパーティのコンポーネントとそのライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記載します。
+このアプリのコードは [MIT License](LICENSE) です。同梱しているサードパーティのコンポーネントとそのライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記載します。
