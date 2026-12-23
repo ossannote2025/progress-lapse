@@ -13,7 +13,7 @@ export function isStandalone(): boolean {
  * アプリ本体を端末に保存し、オフラインでも開けるようにする（sw.js）。
  * 使えない環境では何もしない（これまでどおり、毎回通信して開く）。
  *
- * 要実機確認：iPhone の機内モードで、ホーム画面から開けること。
+ * 実機確認済み（iPhone、2026-12-23）：機内モードでも、ホーム画面から開ける。
  * 要実機確認：新しい版を公開したあと、開き直すと更新日時が変わること。
  */
 export function registerServiceWorker(): void {

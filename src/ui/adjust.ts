@@ -116,7 +116,7 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
   });
 
   // ---- 1本指で移動、2本指で拡大・回転 ----
-  // 要実機確認：iPhone Safari で、2本指の操作中にページ自体が拡大されないこと（touch-action: none）
+  // 実機確認済み（iPhone、2026-12-23）：2本指の操作中にページ自体は拡大されない（touch-action: none）
 
   const pointers = new Map<number, { x: number; y: number }>();
   const toOutput = (e: PointerEvent) => {
