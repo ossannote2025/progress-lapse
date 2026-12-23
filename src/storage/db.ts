@@ -33,7 +33,7 @@ export interface StoredPhoto {
   lastModified: number;
   /** 姿勢推定の結果。まだなら undefined（次に開いたとき推定し直さずに済む） */
   pose?: PoseResult | null;
-  /** 手動で直した位置。直していなければ undefined */
+  /** 手動で直した位置（config.ts の STORED_* の配置での値）。直していなければ undefined */
   manual?: Similarity;
   /** 手動で直した日時。直していなければ undefined（date は写真から読んだ日時のまま） */
   manualDate?: CaptureDate;

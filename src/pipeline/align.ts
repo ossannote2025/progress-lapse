@@ -17,6 +17,8 @@ import {
   MIN_TORSO_LENGTH,
   OUTPUT_HEIGHT,
   OUTPUT_WIDTH,
+  STORED_HEAD,
+  STORED_HIP_MID,
   TARGET_HEAD,
   TARGET_HIP_MID,
   VISIBILITY_THRESHOLD,
@@ -204,6 +206,27 @@ export function adjustSimilarity(
     tx: c * x - s * y + pivot.x + dx,
     ty: s * x + c * y + pivot.y + dy,
   };
+}
+
+const STORED_SCALE =
+  (TARGET_HIP_MID.y - TARGET_HEAD.y) / (STORED_HIP_MID.y - STORED_HEAD.y);
+
+/** 端末内に保存した位置（STORED_* の配置）→ 今の基準の配置での位置。 */
+export function fromStored(t: Similarity): Similarity {
+  return adjustSimilarity(t, STORED_HIP_MID, {
+    scale: STORED_SCALE,
+    dx: TARGET_HIP_MID.x - STORED_HIP_MID.x,
+    dy: TARGET_HIP_MID.y - STORED_HIP_MID.y,
+  });
+}
+
+/** 今の基準の配置での位置 → 端末内に保存する位置（fromStored の逆）。 */
+export function toStored(t: Similarity): Similarity {
+  return adjustSimilarity(t, TARGET_HIP_MID, {
+    scale: 1 / STORED_SCALE,
+    dx: STORED_HIP_MID.x - TARGET_HIP_MID.x,
+    dy: STORED_HIP_MID.y - TARGET_HIP_MID.y,
+  });
 }
 
 /** 胴が取れなかった写真用：写真全体が収まるように中央に置く（余白は黒）。 */

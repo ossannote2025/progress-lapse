@@ -4,6 +4,7 @@ import {
   type Similarity,
   similarityRotationDeg,
   similarityScale,
+  toStored,
 } from '../pipeline/align';
 import { alignAll, autoAlign, personalHeadRatio } from '../pipeline/autoalign';
 import { formatDate, fromInputValue, toInputValue } from '../pipeline/date';
@@ -222,7 +223,11 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
     state.photos = sortPhotos(state.photos);
     alignAll(state.photos);
     const saved = p.storeKey
-      ? await db.patch(p.storeKey, { manual: p.manual, manualDate: date, weight })
+      ? await db.patch(p.storeKey, {
+          manual: p.manual && toStored(p.manual),
+          manualDate: date,
+          weight,
+        })
       : true;
     dialog.close();
     onChange(!saved);

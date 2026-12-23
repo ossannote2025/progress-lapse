@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_HEAD_RATIO, TARGET_HEAD, TARGET_HIP_MID } from '../src/config';
+import {
+  DEFAULT_HEAD_RATIO,
+  STORED_HEAD,
+  STORED_HIP_MID,
+  TARGET_HEAD,
+  TARGET_HIP_MID,
+} from '../src/config';
 import {
   adjustSimilarity,
   alignBody,
@@ -7,10 +13,12 @@ import {
   canvasMatrix,
   containTransform,
   fitSimilarity,
+  fromStored,
   type Similarity,
   similarityRotationDeg,
   similarityScale,
   sourceLongSideFor,
+  toStored,
   type Vec,
 } from '../src/pipeline/align';
 import { alignAll, personalHeadRatio } from '../src/pipeline/autoalign';
@@ -272,5 +280,20 @@ describe('sourceLongSideFor', () => {
     expect(sourceLongSideFor(t, 0.75, 4096)).toBe(1500);
     expect(sourceLongSideFor(t, 4 / 3, 4096)).toBe(2000);
     expect(sourceLongSideFor(t, 0.75, 1024)).toBe(1024);
+  });
+});
+
+describe('fromStored / toStored', () => {
+  it('保存した位置で頭と腰が合っていた写真は、今の基準の配置でも合う', () => {
+    const head = { x: 0.4, y: 0.3 };
+    const hip = { x: 0.35, y: 0.8 };
+    const t = fromStored(fitSimilarity([head, hip], [STORED_HEAD, STORED_HIP_MID])!);
+    expectVec(applySimilarity(t, head), TARGET_HEAD);
+    expectVec(applySimilarity(t, hip), TARGET_HIP_MID);
+  });
+  it('保存して読み戻すと元の位置に戻る', () => {
+    const t = make(1500, 7, -30, 80);
+    const back = fromStored(toStored(t));
+    for (const k of ['a', 'b', 'tx', 'ty'] as const) expect(back[k]).toBeCloseTo(t[k], 6);
   });
 });
