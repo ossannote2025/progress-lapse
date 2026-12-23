@@ -1,4 +1,5 @@
 import { formatMB } from '../pipeline/eta';
+import { isStandalone } from '../pwa';
 import { clearPhotos, state } from '../state';
 import { confirmScreen, openScreen } from './screen';
 
@@ -23,6 +24,11 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
         <button class="btn btn-sub btn-wide" type="button" data-clear>すべて削除</button>
         <p class="sub" data-msg role="status"></p>
       </section>
+      <section class="block" data-install>
+        <h2>ホーム画面に追加</h2>
+        <p>Safariの共有ボタンから「ホーム画面に追加」を選ぶと、アイコンからすぐ開けます。一度写真を追加したあとは、電波の届かない場所でも使えます。</p>
+        <p class="sub">Safariとは写真の保存場所が別です。ここで追加した写真や直した位置は引き継がれないので、ホーム画面のアプリで追加し直してください。</p>
+      </section>
       <section class="block">
         <h2>アプリ</h2>
         <dl class="facts">
@@ -36,6 +42,8 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
   const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
   const clearBtn = $<HTMLButtonElement>('[data-clear]');
   const msg = $<HTMLElement>('[data-msg]');
+
+  $<HTMLElement>('[data-install]').hidden = isStandalone();
 
   const render = () => {
     const saved = state.photos.filter((p) => p.storeKey);

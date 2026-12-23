@@ -1,0 +1,14 @@
+<!-- アプリのアイコンの元絵。中心線でそろえた体の、左が前・右が後。PNG は scripts/make-icons.mjs で作る -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0B5A4A" />
+  <!-- 左半分：前 -->
+  <g fill="#8FB5A9">
+    <path d="M250 104a45 45 0 0 0 0 90z" />
+    <path d="M250 212h-22c-46 0-70 24-74 66l-8 92h38l6-70c2 40 2 74-4 116h64z" />
+  </g>
+  <!-- 右半分：後 -->
+  <g fill="#FFFFFF">
+    <path d="M262 104a45 45 0 0 1 0 90z" />
+    <path d="M262 212h32c58 0 86 26 90 70l8 88h-44l-10-72c0 44-14 76-10 118h-66z" />
+  </g>
+</svg>
