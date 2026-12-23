@@ -166,7 +166,7 @@ export async function setPersonMasks(on: boolean): Promise<void> {
 /**
  * 本人（一番大きく写っている人）だけの人物マスクを取る。見つからなければ null。
  * 先に setPersonMasks(true) を済ませておくこと。
- * 要実機確認：iPhone Safari でマスクを読み出せること（GPU からの読み出し）。
+ * 実機確認済み（iPhone、2026-12-23）：マスクを読み出せる。
  */
 export async function segmentPerson(image: HTMLCanvasElement): Promise<PersonMask | null> {
   const { lm } = await loadPoseLandmarker();

@@ -6,9 +6,9 @@ import {
   similarityScale,
 } from '../pipeline/align';
 import { alignAll, autoAlign, personalHeadRatio } from '../pipeline/autoalign';
-import { formatDate } from '../pipeline/date';
+import { formatDate, fromInputValue, toInputValue } from '../pipeline/date';
 import { releaseCanvas } from '../pipeline/load';
-import { type Photo, photoAspect } from '../pipeline/photos';
+import { type Photo, photoAspect, setManualDate, sortPhotos } from '../pipeline/photos';
 import { removePhoto, state } from '../state';
 import * as db from '../storage/db';
 import { createPlane, decodeForPlane, photoTransform, place, thumbPlane } from './frame';
@@ -21,7 +21,7 @@ const BODY_CENTER = { x: TARGET_HIP_MID.x, y: (TARGET_HEAD.y + TARGET_HIP_MID.y)
 const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
 /**
- * 手動で位置を直す画面。見比べる写真 ref の上に、直す写真 p を半透明で重ねる。
+ * 手動で位置と日付を直す画面。見比べる写真 ref の上に、直す写真 p を半透明で重ねる。
  * onChange は、保存または削除で内容が変わったときに呼ぶ。
  */
 export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: boolean) => void): void {
@@ -35,7 +35,7 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
   const canvases: HTMLCanvasElement[] = [];
 
   const dialog = openScreen(
-    '位置を直す',
+    '位置と日付を直す',
     `
     <div class="adjust-stage" data-stage tabindex="0" role="application"
       aria-label="写真の位置。矢印キーでも動かせます"></div>
@@ -45,6 +45,9 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
         <input type="range" min="0.5" max="2" step="0.005" data-scale /></label>
       <label class="slider"><span>傾き</span>
         <input type="range" min="-30" max="30" step="0.1" data-rot /></label>
+      <div class="slider"><span aria-hidden="true">日付</span>
+        <input class="date-input" type="datetime-local" required aria-label="日付" data-date />
+        <button class="link" type="button" data-date-reset aria-label="元の日付に戻す" hidden>元に戻す</button></div>
       <div class="links">
         <button class="link" type="button" data-auto>自動の位置に戻す</button>
         <button class="link" type="button" data-remove>この写真を削除</button>
@@ -68,6 +71,29 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
   $('[data-help]').textContent = ref
     ? `${formatDate(p.date)} の写真を ${formatDate(ref.date)} に重ねています。1本指で移動、2本指で大きさと傾きを変えます。`
     : '1本指で移動、2本指で大きさと傾きを変えます。';
+
+  // ---- 日付 ----
+
+  const dateInput = $<HTMLInputElement>('[data-date]');
+  const dateReset = $<HTMLButtonElement>('[data-date-reset]');
+  const originalDate = toInputValue(p.original.date);
+  dateInput.value = toInputValue(p.date);
+  const onDate = () => {
+    dateReset.hidden = dateInput.value === originalDate;
+  };
+  onDate();
+  dateInput.addEventListener('input', onDate);
+  dateReset.addEventListener('click', () => {
+    dateInput.value = originalDate;
+    onDate();
+  });
+  /** 保存する日時。元のまま・空なら undefined（写真から読んだ日時を使う） */
+  const manualDate = () => {
+    if (dateInput.value === originalDate) return undefined;
+    // 触っていなければ、前に直した日時をそのまま使う
+    if (dateInput.value === toInputValue(p.date)) return p.date;
+    return fromInputValue(dateInput.value) ?? undefined;
+  };
 
   if (ref) stage.append(thumbPlane(ref));
   const top = thumbPlane(p);
@@ -172,8 +198,13 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
   $<HTMLButtonElement>('[data-save]').addEventListener('click', async (e) => {
     (e.currentTarget as HTMLButtonElement).disabled = true;
     p.manual = isAuto ? undefined : current;
+    const date = manualDate();
+    setManualDate(p, date);
+    state.photos = sortPhotos(state.photos);
     alignAll(state.photos);
-    const saved = p.storeKey ? await db.patch(p.storeKey, { manual: p.manual }) : true;
+    const saved = p.storeKey
+      ? await db.patch(p.storeKey, { manual: p.manual, manualDate: date })
+      : true;
     dialog.close();
     onChange(!saved);
   });

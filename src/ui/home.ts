@@ -77,7 +77,7 @@ export function mountHome(root: HTMLElement): void {
           <p class="sub" data-hint></p>
         </section>
         <ol class="strip" data-strip aria-label="すべての写真"></ol>
-        <p class="sub note" data-date-note hidden>* 撮影日が読めず、ファイルの日付で代用</p>
+        <p class="sub note" data-date-note hidden>* 撮影日が読めず、ファイルの日付で代用。写真を長押しすると直せます</p>
         <p class="sub note" data-save-note hidden>この環境では写真を保存できません。次に開いたときは選び直しです。</p>
         <div class="note" data-msg role="status"></div>
       </main>
@@ -138,7 +138,7 @@ export function mountHome(root: HTMLElement): void {
     box.type = 'button';
     box.className = 'photo';
     box.dataset.id = String(p.id);
-    box.setAttribute('aria-label', `${dateText(p)} ${caption(p)}。位置を直す`);
+    box.setAttribute('aria-label', `${dateText(p)} ${caption(p)}。位置と日付を直す`);
     box.append(thumbPlane(p));
     const cap = document.createElement('figcaption');
     const date = document.createElement('span');
@@ -303,10 +303,12 @@ export function mountHome(root: HTMLElement): void {
     const right = selected()!;
     const ref = p !== first ? first : right !== first ? right : (state.photos[1] ?? null);
     openAdjust(p, ref, (saveFailed) => {
+      // 日付を直して順番が変わっても、見ていた写真を右に出したままにする（最初の写真になったら直した写真）
+      selectedId = state.photos[0] === right ? p.id : right.id;
       const left = strip.scrollLeft;
       render();
       strip.scrollLeft = left;
-      showMessages(saveFailed ? ['直した位置を端末に保存できませんでした。次に開いたときは元に戻ります。'] : []);
+      showMessages(saveFailed ? ['直した内容を端末に保存できませんでした。次に開いたときは元に戻ります。'] : []);
     });
   };
 

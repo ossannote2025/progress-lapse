@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureDateFromMillis, dateSortKey, formatDate } from '../src/pipeline/date';
-import { photoKey, photoStatus, sortPhotos } from '../src/pipeline/photos';
+import { photoKey, photoStatus, setManualDate, sortPhotos } from '../src/pipeline/photos';
 
 const D = (y: number, mo: number, d: number, h = 0) => ({
   year: y, month: mo, day: d, hour: h, minute: 0, second: 0,
@@ -90,5 +90,22 @@ describe('photoKey', () => {
     expect(photoKey(d, 'file', { size: 100, lastModified: 1 })).not.toBe(
       photoKey(d, 'file', { size: 100, lastModified: 2 }),
     );
+  });
+});
+
+describe('setManualDate', () => {
+  it('直すと順番が変わり、元の日時に戻せる', () => {
+    const p = (id: number, date: ReturnType<typeof D>) => ({
+      id, date, lastModified: 0, dateSource: 'file' as 'exif' | 'file' | 'manual',
+      original: { date, source: 'file' as const },
+    });
+    const a = p(0, D(2026, 1, 1));
+    const b = p(1, D(2026, 5, 1));
+    setManualDate(b, D(2025, 5, 1));
+    expect(b.dateSource).toBe('manual');
+    expect(sortPhotos([a, b]).map((x) => x.id)).toEqual([1, 0]);
+    setManualDate(b, undefined);
+    expect(b.dateSource).toBe('file');
+    expect(sortPhotos([a, b]).map((x) => x.id)).toEqual([0, 1]);
   });
 });
