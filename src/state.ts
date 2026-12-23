@@ -36,6 +36,7 @@ export async function restoreSaved(): Promise<void> {
     thumb: { url: URL.createObjectURL(r.thumb), width: r.thumbWidth, height: r.thumbHeight },
     pose: r.pose,
     manual: r.manual,
+    weight: r.weight,
   }));
   state.photos = sortPhotos([...state.photos, ...restored]);
   alignAll(state.photos);

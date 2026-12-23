@@ -12,6 +12,7 @@ import {
 } from '../pipeline/encode';
 import { saveFile } from '../pipeline/save';
 import { type Photo, photoAspect, photoStatus } from '../pipeline/photos';
+import { formatWeight } from '../pipeline/weight';
 import { formatDuration } from '../pipeline/timeline';
 import { state } from '../state';
 import { saveExportSettings } from '../storage/settings';
@@ -34,6 +35,7 @@ function toItem(p: Photo): ExportItem {
     transform: p.align!.transform,
     aspect: photoAspect(p)!,
     dateLabel: formatDate(p.date),
+    weightLabel: p.weight === undefined ? null : formatWeight(p.weight),
   };
 }
 
@@ -82,6 +84,7 @@ export function openExport(): void {
         </fieldset>
         <p class="sub" data-bg-note hidden>一番大きく写っている人だけを残します。隠しきれないこともあるので、人に見せる前に動画を確かめてください。</p>
         <label class="check"><span>日付を入れる</span><input type="checkbox" name="showDate" /></label>
+        <label class="check" data-weight hidden><span>体重を入れる</span><input type="checkbox" name="showWeight" /></label>
         <label class="check"><span>体が見つからない写真も入れる</span><input type="checkbox" name="includeNoPerson" /></label>
       </form>
       <p class="sub" data-method></p>
@@ -120,6 +123,9 @@ export function openExport(): void {
   input('fade').value = String(s.fade);
   input('endHold').value = String(s.endHold);
   input('showDate').checked = s.showDate;
+  input('showWeight').checked = s.showWeight;
+  // 体重を1枚も入れていなければ、選ぶ意味がないので出さない
+  $<HTMLElement>('[data-weight]').hidden = !state.photos.some((p) => p.weight !== undefined);
   input('includeNoPerson').checked = s.includeNoPerson;
 
   const clearResult = () => {
@@ -139,6 +145,7 @@ export function openExport(): void {
     s.fade = Number(input('fade').value);
     s.endHold = Number(input('endHold').value);
     s.showDate = input('showDate').checked;
+    s.showWeight = input('showWeight').checked;
     s.background = background.value as BackgroundMode;
     $<HTMLElement>('[data-bg-note]').hidden = s.background === 'keep';
     s.includeNoPerson = input('includeNoPerson').checked;

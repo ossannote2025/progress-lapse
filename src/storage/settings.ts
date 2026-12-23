@@ -23,6 +23,8 @@ const DEFAULTS: Readonly<SavedExportSettings> = {
   fade: DEFAULT_FADE_DURATION,
   endHold: DEFAULT_END_HOLD,
   showDate: true,
+  // 人に見せる動画に気づかず入らないように、初期値はオフ
+  showWeight: false,
   includeNoPerson: false,
   background: 'keep',
 };
@@ -42,7 +44,7 @@ export function parseExportSettings(text: string | null): SavedExportSettings {
     const v = o[k];
     if (typeof v === 'number' && v >= EXPORT_RANGES[k].min && v <= EXPORT_RANGES[k].max) s[k] = v;
   }
-  for (const k of ['showDate', 'includeNoPerson'] as const) {
+  for (const k of ['showDate', 'showWeight', 'includeNoPerson'] as const) {
     const v = o[k];
     if (typeof v === 'boolean') s[k] = v;
   }

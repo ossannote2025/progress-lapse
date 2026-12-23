@@ -1,6 +1,7 @@
 import { daysBetween, formatDate } from '../pipeline/date';
 import { releaseCanvas } from '../pipeline/load';
 import { type Photo, photoStatus } from '../pipeline/photos';
+import { formatWeight, formatWeightChange } from '../pipeline/weight';
 import { needsPoseDownload, preloadPoseAssets } from '../pipeline/pose';
 import { isStandalone } from '../pwa';
 import { state } from '../state';
@@ -37,7 +38,7 @@ function importMessages(r: ImportResult): string[] {
 /** 位置合わせについての一言（見出しの下に出す）。 */
 function hint(shown: Photo[]): string {
   const bad = shown.find((p) => ['none', 'error', 'review'].includes(photoStatus(p)));
-  if (!bad) return '写真を長押しすると、位置を直せます';
+  if (!bad) return '写真を長押しすると、位置と日付を直したり、体重を入れたりできます';
   const s = photoStatus(bad);
   return s === 'review'
     ? `${formatDate(bad.date)} の写真は位置がずれているかもしれません。長押しで直せます`
@@ -73,7 +74,7 @@ export function mountHome(root: HTMLElement): void {
         </section>
         <div class="pair" data-pair></div>
         <section class="change" data-change>
-          <h2 data-days></h2>
+          <h2><span data-days></span><span data-weight-change hidden></span></h2>
           <p class="sub" data-hint></p>
         </section>
         <ol class="strip" data-strip aria-label="すべての写真"></ol>
@@ -138,7 +139,7 @@ export function mountHome(root: HTMLElement): void {
     box.type = 'button';
     box.className = 'photo';
     box.dataset.id = String(p.id);
-    box.setAttribute('aria-label', `${dateText(p)} ${caption(p)}。位置と日付を直す`);
+    box.setAttribute('aria-label', `${dateText(p)} ${caption(p)}。位置・日付・体重を直す`);
     box.append(thumbPlane(p));
     const cap = document.createElement('figcaption');
     const date = document.createElement('span');
@@ -148,6 +149,11 @@ export function mountHome(root: HTMLElement): void {
     label.className = 'sub';
     label.textContent = caption(p);
     cap.append(date, label);
+    if (p.weight !== undefined) {
+      const weight = document.createElement('span');
+      weight.textContent = formatWeight(p.weight);
+      cap.append(weight);
+    }
     fig.append(box, cap);
     return fig;
   };
@@ -183,6 +189,9 @@ export function mountHome(root: HTMLElement): void {
         state.photos.length === 1
           ? '次の写真を追加すると比べられます'
           : `${daysBetween(first.date, right.date)}日間の変化`;
+      const change = $<HTMLElement>('[data-weight-change]');
+      change.hidden = first === right || first.weight === undefined || right.weight === undefined;
+      if (!change.hidden) change.textContent = formatWeightChange(first.weight!, right.weight!);
       $('[data-hint]').textContent = busy ? '位置を合わせています' : hint(shown);
     }
     // 大きな写真を同時にデコードしないように、1枚ずつ

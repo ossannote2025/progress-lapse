@@ -37,6 +37,8 @@ export interface StoredPhoto {
   manual?: Similarity;
   /** 手動で直した日時。直していなければ undefined（date は写真から読んだ日時のまま） */
   manualDate?: CaptureDate;
+  /** 手で入れた体重（kg）。入れていなければ undefined */
+  weight?: number;
 }
 
 let opening: Promise<IDBDatabase | null> | null = null;
@@ -108,10 +110,10 @@ export async function put(p: StoredPhoto): Promise<boolean> {
   }
 }
 
-/** 姿勢推定の結果・手動で直した位置と日時だけを書き換える。保存できたら true。 */
+/** 姿勢推定の結果・手で入れた内容（位置・日時・体重）だけを書き換える。保存できたら true。 */
 export async function patch(
   key: string,
-  fields: Partial<Pick<StoredPhoto, 'pose' | 'manual' | 'manualDate'>>,
+  fields: Partial<Pick<StoredPhoto, 'pose' | 'manual' | 'manualDate' | 'weight'>>,
 ): Promise<boolean> {
   try {
     const t = await store('readwrite');

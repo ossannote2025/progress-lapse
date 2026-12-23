@@ -11,7 +11,7 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
     <div class="screen-body">
       <section class="block">
         <h2>写真の扱い</h2>
-        <p>写真は端末の外に送信されません。位置合わせも動画の作成も、すべてこの端末の中で行います。</p>
+        <p>写真は端末の外に送信されません。位置合わせも動画の作成も、すべてこの端末の中で行います。入れた体重も、この端末の中だけに保存します。</p>
         <p class="sub">Safariは、しばらく開かないと保存した写真を消すことがあります。元の写真は写真アプリに残しておいてください。このアプリで撮った写真は、撮った直後の画面から写真アプリにも保存できます。</p>
       </section>
       <section class="block">
@@ -27,7 +27,7 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
       <section class="block" data-install>
         <h2>ホーム画面に追加</h2>
         <p>Safariの共有ボタンから「ホーム画面に追加」を選ぶと、アイコンからすぐ開けます。一度写真を追加したあとは、電波の届かない場所でも使えます。</p>
-        <p class="sub">Safariとは写真の保存場所が別です。ここで追加した写真や、直した位置・日付は引き継がれないので、ホーム画面のアプリで追加し直してください。</p>
+        <p class="sub">Safariとは写真の保存場所が別です。ここで追加した写真や、直した位置・日付、入れた体重は引き継がれないので、ホーム画面のアプリで追加し直してください。</p>
       </section>
       <section class="block">
         <h2>アプリ</h2>
@@ -60,7 +60,7 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
     }
     const ok = await confirmScreen({
       title: `${state.photos.length}枚をすべて削除しますか？`,
-      text: 'このアプリに保存した写真と、直した位置・日付を消します。元に戻せません。端末の写真アプリの写真は消えません。',
+      text: 'このアプリに保存した写真と、直した位置・日付、入れた体重を消します。元に戻せません。端末の写真アプリの写真は消えません。',
       ok: '削除する',
     });
     if (!ok) return;
