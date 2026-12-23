@@ -1,4 +1,5 @@
 import { EXPORT_RANGES } from '../config';
+import type { BackgroundMode } from '../pipeline/background';
 import { formatDate } from '../pipeline/date';
 import {
   detectExportMethod,
@@ -73,6 +74,13 @@ export function openExport(): void {
         <label class="slider"><span>最初と最後</span>
           <input type="range" name="endHold" ${rangeAttrs('endHold')} />
           <output data-out="endHold"></output></label>
+        <fieldset class="radios">
+          <legend>背景</legend>
+          <label><input type="radio" name="background" value="keep" />そのまま</label>
+          <label><input type="radio" name="background" value="blur" />ぼかす</label>
+          <label><input type="radio" name="background" value="solid" />単色</label>
+        </fieldset>
+        <p class="sub" data-bg-note hidden>一番大きく写っている人だけを残します。隠しきれないこともあるので、人に見せる前に動画を確かめてください。</p>
         <label class="check"><span>日付を入れる</span><input type="checkbox" name="showDate" /></label>
         <label class="check"><span>体が見つからない写真も入れる</span><input type="checkbox" name="includeNoPerson" /></label>
       </form>
@@ -106,6 +114,8 @@ export function openExport(): void {
   const saveBtn = $<HTMLButtonElement>('[data-save]');
 
   const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  const background = form.elements.namedItem('background') as RadioNodeList;
+  background.value = s.background;
   input('frameDuration').value = String(s.frameDuration);
   input('fade').value = String(s.fade);
   input('endHold').value = String(s.endHold);
@@ -129,6 +139,8 @@ export function openExport(): void {
     s.fade = Number(input('fade').value);
     s.endHold = Number(input('endHold').value);
     s.showDate = input('showDate').checked;
+    s.background = background.value as BackgroundMode;
+    $<HTMLElement>('[data-bg-note]').hidden = s.background === 'keep';
     s.includeNoPerson = input('includeNoPerson').checked;
     for (const k of ['frameDuration', 'fade', 'endHold'] as const) {
       $<HTMLOutputElement>(`[data-out="${k}"]`).textContent = `${s[k].toFixed(1)}秒`;
@@ -180,7 +192,11 @@ export function openExport(): void {
       exportBtn.className = 'btn btn-sub';
       $('.screen-body').scrollTo(0, 0);
       const mb = (result.blob.size / 1024 / 1024).toFixed(1);
-      resultInfo.textContent = `${formatDuration(result.duration)}  ${mb}MB`;
+      resultInfo.textContent =
+        `${formatDuration(result.duration)}  ${mb}MB` +
+        (result.fullyBlurred > 0
+          ? `\n${result.fullyBlurred}枚は体を切り出せなかったので、写真全体をぼかしました`
+          : '');
     } catch (e) {
       if (!(e instanceof ExportCanceled)) {
         console.error(e);

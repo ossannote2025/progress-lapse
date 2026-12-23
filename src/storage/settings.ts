@@ -24,6 +24,7 @@ const DEFAULTS: Readonly<SavedExportSettings> = {
   endHold: DEFAULT_END_HOLD,
   showDate: true,
   includeNoPerson: false,
+  background: 'keep',
 };
 
 /** 保存した文字列を設定に戻す。読めない項目・範囲外の項目だけを初期値にする。 */
@@ -45,6 +46,8 @@ export function parseExportSettings(text: string | null): SavedExportSettings {
     const v = o[k];
     if (typeof v === 'boolean') s[k] = v;
   }
+  const bg = o.background;
+  if (bg === 'keep' || bg === 'blur' || bg === 'solid') s.background = bg;
   return s;
 }
 

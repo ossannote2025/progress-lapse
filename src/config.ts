@@ -60,6 +60,15 @@ export const EXPORT_RANGES = {
   endHold: { min: 0.4, max: 3, step: 0.2 },
 } as const;
 
+/** 背景をぼかすとき、出力の何 px を1マスに縮めて計算するか（1080 と 1440 の公約数にする） */
+export const BLUR_CELL = 12;
+/** ぼかしの強さ（マス）。ほかの人の顔が見分けられない強さにする */
+export const BLUR_RADIUS = 3;
+/** 背景を単色にするときの色 */
+export const BACKGROUND_COLOR = '#8E9693';
+/** 人物らしさがこの範囲の間だけ半透明にする（下回れば背景、上回れば本人） */
+export const MASK_RANGE = [0.35, 0.75] as const;
+
 /** 撮影中の姿勢推定に渡す画像の高さ（px）。速さを優先して小さめ */
 export const LIVE_ANALYSIS_HEIGHT = 640;
 /** 撮影中の姿勢推定と推定の間に空ける時間の下限（ms）。画面の動きを止めないため */
