@@ -1,28 +1,18 @@
-import {
-  DEFAULT_END_HOLD,
-  DEFAULT_FADE_DURATION,
-  DEFAULT_FRAME_DURATION,
-} from './config';
-import type { ExportSettings } from './pipeline/encode';
 import { alignAll } from './pipeline/autoalign';
 import { type Photo, releasePhoto, sortPhotos } from './pipeline/photos';
 import * as db from './storage/db';
+import { loadExportSettings, type SavedExportSettings } from './storage/settings';
 
 /** 画面をまたいで持つ状態。写真は端末内（IndexedDB）にも保存する。 */
 export const state: {
   photos: Photo[];
-  exportSettings: ExportSettings & { includeNoPerson: boolean };
+  /** 書き出し設定。変えるたびに端末内に保存する */
+  exportSettings: SavedExportSettings;
   /** 端末内に保存できる環境か（restoreSaved のあとで決まる） */
   canSave: boolean;
 } = {
   photos: [],
-  exportSettings: {
-    frameDuration: DEFAULT_FRAME_DURATION,
-    fade: DEFAULT_FADE_DURATION,
-    endHold: DEFAULT_END_HOLD,
-    showDate: true,
-    includeNoPerson: false,
-  },
+  exportSettings: loadExportSettings(),
   canSave: false,
 };
 

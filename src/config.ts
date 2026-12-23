@@ -53,6 +53,12 @@ export const OUTPUT_BITRATE = 6_000_000;
 export const DEFAULT_FRAME_DURATION = 0.4;
 export const DEFAULT_FADE_DURATION = 0.2;
 export const DEFAULT_END_HOLD = 1.0;
+/** 書き出し設定のスライダーの範囲（秒） */
+export const EXPORT_RANGES = {
+  frameDuration: { min: 0.1, max: 2, step: 0.1 },
+  fade: { min: 0, max: 1, step: 0.1 },
+  endHold: { min: 0.4, max: 3, step: 0.2 },
+} as const;
 
 /** 撮影中の姿勢推定に渡す画像の高さ（px）。速さを優先して小さめ */
 export const LIVE_ANALYSIS_HEIGHT = 640;

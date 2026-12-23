@@ -1,3 +1,4 @@
+import { EXPORT_RANGES } from '../config';
 import { formatDate } from '../pipeline/date';
 import {
   detectExportMethod,
@@ -12,6 +13,7 @@ import { saveFile } from '../pipeline/save';
 import { type Photo, photoAspect, photoStatus } from '../pipeline/photos';
 import { formatDuration } from '../pipeline/timeline';
 import { state } from '../state';
+import { saveExportSettings } from '../storage/settings';
 import { ProgressView } from './progress';
 import { openScreen } from './screen';
 
@@ -39,6 +41,11 @@ function todayStamp(): string {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function rangeAttrs(k: keyof typeof EXPORT_RANGES): string {
+  const { min, max, step } = EXPORT_RANGES[k];
+  return `min="${min}" max="${max}" step="${step}"`;
+}
+
 /** 動画を作る画面。 */
 export function openExport(): void {
   const s = state.exportSettings;
@@ -58,13 +65,13 @@ export function openExport(): void {
       <p class="summary" data-summary></p>
       <form data-settings>
         <label class="slider"><span>1枚の表示時間</span>
-          <input type="range" name="frameDuration" min="0.1" max="2" step="0.1" />
+          <input type="range" name="frameDuration" ${rangeAttrs('frameDuration')} />
           <output data-out="frameDuration"></output></label>
         <label class="slider"><span>切り替えの時間</span>
-          <input type="range" name="fade" min="0" max="1" step="0.1" />
+          <input type="range" name="fade" ${rangeAttrs('fade')} />
           <output data-out="fade"></output></label>
         <label class="slider"><span>最初と最後</span>
-          <input type="range" name="endHold" min="0.4" max="3" step="0.2" />
+          <input type="range" name="endHold" ${rangeAttrs('endHold')} />
           <output data-out="endHold"></output></label>
         <label class="check"><span>日付を入れる</span><input type="checkbox" name="showDate" /></label>
         <label class="check"><span>体が見つからない写真も入れる</span><input type="checkbox" name="includeNoPerson" /></label>
@@ -142,6 +149,7 @@ export function openExport(): void {
   form.addEventListener('input', () => {
     clearResult();
     refresh();
+    saveExportSettings(s);
   });
 
   exportBtn.addEventListener('click', async () => {
