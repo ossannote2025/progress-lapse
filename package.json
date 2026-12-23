@@ -2,6 +2,7 @@
   "name": "progress-lapse",
   "private": true,
   "version": "0.0.1",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-mediapipe.mjs",
