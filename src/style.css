@@ -423,7 +423,7 @@ figure + figure figcaption {
   color: var(--text-sub);
 }
 
-/* ---- 全画面（設定・位置を直す・動画を作る） ---- */
+/* ---- 全画面（設定・位置と日付を直す・動画を作る） ---- */
 
 .screen {
   width: 100%;
@@ -506,11 +506,11 @@ figure + figure figcaption {
   margin-top: 20px;
 }
 
-/* ---- 位置を直す ---- */
+/* ---- 位置と日付を直す ---- */
 
 .adjust-stage {
   flex: none;
-  width: min(100%, calc((100dvh - 350px) * 0.75));
+  width: min(100%, calc((100dvh - 406px) * 0.75));
   min-width: 200px;
   aspect-ratio: 3 / 4;
   margin: 0 auto;
@@ -528,6 +528,10 @@ figure + figure figcaption {
 
 .adjust-body {
   padding-bottom: 0;
+}
+
+.slider .link {
+  flex: none;
 }
 
 .links {
@@ -553,6 +557,18 @@ figure + figure figcaption {
   min-width: 0;
   height: 32px;
   accent-color: var(--main);
+}
+
+/* 16px 未満だと、iPhone で選んだときに画面が拡大される（要実機確認：日付の欄がはみ出さないこと） */
+.slider .date-input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--soft);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
 }
 
 /* ---- 動画を作る ---- */

@@ -51,6 +51,7 @@ export async function importPhotos(
       lastModified: file.lastModified,
       date,
       dateSource: source,
+      original: { date, source },
       thumb: { url: URL.createObjectURL(img.thumb), width: img.thumbWidth, height: img.thumbHeight },
     };
     if (state.canSave) {

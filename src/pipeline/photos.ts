@@ -13,9 +13,12 @@ export interface Photo {
   storeKey?: string;
   /** 端末内に保存した量（バイト） */
   storedBytes?: number;
+  /** 並べ替えと表示に使う日時。手動で直していればその日時 */
   date: CaptureDate;
-  /** 'exif'：EXIF の撮影日時 / 'file'：読めなかったのでファイルの更新日時で代用 */
-  dateSource: 'exif' | 'file';
+  /** 'exif'：EXIF の撮影日時 / 'file'：読めなかったのでファイルの更新日時で代用 / 'manual'：手動で直した */
+  dateSource: 'exif' | 'file' | 'manual';
+  /** 写真から読んだ日時（手動で直しても残しておき、元に戻せるようにする） */
+  original: { date: CaptureDate; source: 'exif' | 'file' };
   /** 一覧用のサムネイル（object URL と大きさ）。デコードできなかった場合は null */
   thumb: { url: string; width: number; height: number } | null;
   /** 姿勢推定の結果。まだ実行していなければ undefined、デコードできなかったら null */
@@ -71,6 +74,15 @@ export function photoKey(
   return dateSource === 'exif'
     ? `e${dateSortKey(date)}-${file.size}`
     : `f${file.lastModified}-${file.size}`;
+}
+
+/** 日時を手動で直す。undefined なら写真から読んだ日時に戻す。並べ替えは呼び出し側で行う。 */
+export function setManualDate(
+  p: Pick<Photo, 'date' | 'dateSource' | 'original'>,
+  manual: CaptureDate | undefined,
+): void {
+  p.date = manual ?? p.original.date;
+  p.dateSource = manual ? 'manual' : p.original.source;
 }
 
 /** 撮影日時の古い順。同じ日時ならファイルの更新日時、最後に選んだ順。 */

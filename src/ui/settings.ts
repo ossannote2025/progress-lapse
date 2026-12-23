@@ -27,7 +27,7 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
       <section class="block" data-install>
         <h2>ホーム画面に追加</h2>
         <p>Safariの共有ボタンから「ホーム画面に追加」を選ぶと、アイコンからすぐ開けます。一度写真を追加したあとは、電波の届かない場所でも使えます。</p>
-        <p class="sub">Safariとは写真の保存場所が別です。ここで追加した写真や直した位置は引き継がれないので、ホーム画面のアプリで追加し直してください。</p>
+        <p class="sub">Safariとは写真の保存場所が別です。ここで追加した写真や、直した位置・日付は引き継がれないので、ホーム画面のアプリで追加し直してください。</p>
       </section>
       <section class="block">
         <h2>アプリ</h2>
@@ -60,7 +60,7 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
     }
     const ok = await confirmScreen({
       title: `${state.photos.length}枚をすべて削除しますか？`,
-      text: 'このアプリに保存した写真と、直した位置を消します。元に戻せません。端末の写真アプリの写真は消えません。',
+      text: 'このアプリに保存した写真と、直した位置・日付を消します。元に戻せません。端末の写真アプリの写真は消えません。',
       ok: '削除する',
     });
     if (!ok) return;
