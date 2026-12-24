@@ -37,8 +37,8 @@ export async function readCaptureDate(file: File): Promise<CaptureDate | null> {
 
 /**
  * 撮影日時を決める。EXIF がなければ File.lastModified で代用する。
- * 実機確認済み（iPhone、2026-12-24）：撮影日のない写真に付く日付。
- * lastModified が撮影日時と選んだ時刻のどちらになるかは、結果を聞いていないため未記録。
+ * 要実機確認：iPhone の写真ピッカー経由で渡されたファイルの lastModified が、
+ * 撮影日時なのか選んだ時刻なのか。
  */
 export async function resolveDate(
   file: File,
