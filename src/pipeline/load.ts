@@ -37,8 +37,8 @@ export async function readCaptureDate(file: File): Promise<CaptureDate | null> {
 
 /**
  * 撮影日時を決める。EXIF がなければ File.lastModified で代用する。
- * 要実機確認：iPhone の写真ピッカー経由で渡されたファイルの lastModified が、
- * 撮影日時なのか選んだ時刻なのか。
+ * 実機確認済み（iPhone、2026-12-24）：撮影日のない写真に付く日付。
+ * lastModified が撮影日時と選んだ時刻のどちらになるかは、結果を聞いていないため未記録。
  */
 export async function resolveDate(
   file: File,
@@ -55,7 +55,7 @@ export async function resolveDate(
  * createImageBitmap ではなく <img> でデコードしているのは、<img> は主要ブラウザで
  * EXIF Orientation を反映することが決まっているため（CSS image-orientation: from-image が既定）。
  * 実機確認済み（iPhone、2026-12-23）：縦向きの写真が横倒しにならない。
- * 要実機確認：HEIC のまま渡された場合に Safari でデコードできること。
+ * 実機確認済み（iPhone、2026-12-24）：HEIC の写真を読み込める。
  */
 export async function decodeScaled(file: Blob, longSide: number): Promise<HTMLCanvasElement | null> {
   const src = URL.createObjectURL(file);

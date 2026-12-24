@@ -2,7 +2,7 @@
  * 作った動画や撮った写真を保存する。iPhone では共有シート（「ビデオを保存」「画像を保存」）、
  * 使えない環境ではダウンロード。ボタンを押した直後に呼ぶこと（共有シートはユーザー操作が必要）。
  * 実機確認済み（iPhone、2026-12-23）：共有シートに「ビデオを保存」が出る。
- * 要実機確認：撮った写真で「画像を保存」が出るか。
+ * 実機確認済み（iPhone、2026-12-24）：撮った写真で「画像を保存」が出る。
  */
 export async function saveFile(file: File): Promise<'shared' | 'downloaded' | 'canceled'> {
   if (navigator.canShare?.({ files: [file] })) {

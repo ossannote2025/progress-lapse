@@ -248,7 +248,7 @@ export function openCamera(refs: Photo[], onShot: (file: File) => void): void {
   }
 
   // 実機確認済み（iPhone、2026-12-23）：縦向きの映像（幅 < 高さ）が来る
-  // 要実機確認：3:4 で写る範囲が狭すぎないこと
+  // 実機確認済み（iPhone、2026-12-24）：3:4 で写る範囲は狭すぎない
   const startCamera = async () => {
     stopCamera();
     const mine = session;
