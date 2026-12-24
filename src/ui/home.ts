@@ -7,6 +7,7 @@ import { isStandalone } from '../pwa';
 import { state } from '../state';
 import { openAdjust } from './adjust';
 import { analyzePhotos } from './analyze';
+import { freshInput } from './fileinput';
 import { decodeForPlane, onLongPress, photoTransform, place, thumbPlane } from './frame';
 import { importPhotos, type ImportResult } from './importer';
 import { nextPaint, ProgressView } from './progress';
@@ -15,17 +16,6 @@ import { openSettings } from './settings';
 
 /** 日付。撮影日時が読めずファイルの日付で代用したものには印を付ける。 */
 const dateText = (p: Photo) => formatDate(p.date) + (p.dateSource === 'file' ? '*' : '');
-
-/**
- * file input を新しい要素に取り替える。
- * input.value = '' で空にして使い回すと、iPhone Safari で写真が入らないことがあったため、
- * 選ぶたびに新しい input にする（同じ写真を選び直しても change が起きる）。
- */
-function freshInput(old: HTMLInputElement): void {
-  const input = old.cloneNode() as HTMLInputElement;
-  input.value = '';
-  old.replaceWith(input);
-}
 
 function importMessages(r: ImportResult): string[] {
   const msgs: string[] = [];
@@ -348,6 +338,11 @@ export function mountHome(root: HTMLElement): void {
         selectedId = null;
         showMessages([]);
         render();
+      },
+      onWeights: () => {
+        const left = strip.scrollLeft;
+        render();
+        strip.scrollLeft = left;
       },
     });
   });

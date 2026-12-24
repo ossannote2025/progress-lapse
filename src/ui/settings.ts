@@ -1,10 +1,16 @@
 import { formatMB } from '../pipeline/eta';
 import { isStandalone } from '../pwa';
 import { clearPhotos, state } from '../state';
+import { freshInput } from './fileinput';
 import { confirmScreen, openScreen } from './screen';
+import { importWeights } from './weightimport';
 
 /** 設定画面。 */
-export function openSettings(opts: { isBusy: () => boolean; onCleared: () => void }): void {
+export function openSettings(opts: {
+  isBusy: () => boolean;
+  onCleared: () => void;
+  onWeights: () => void;
+}): void {
   const dialog = openScreen(
     '設定',
     `
@@ -23,6 +29,13 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
         <p class="sub" data-nosave hidden>この環境では写真を保存できません。次に開いたときは選び直しです。</p>
         <button class="btn btn-sub btn-wide" type="button" data-clear>すべて削除</button>
         <p class="sub" data-msg role="status"></p>
+      </section>
+      <section class="block">
+        <h2>体重をまとめて入れる</h2>
+        <p>体重計のアプリなどから書き出したCSVを選ぶと、写真と同じ日の体重を入れます。先に写真を追加しておいてください。</p>
+        <p class="sub">日付と体重の列があるCSVを読めます。すでに入っている体重は変えません。CSVはこの端末の中で読むだけで、保存も送信もしません。</p>
+        <label class="btn btn-sub btn-wide" data-csv>CSVを選ぶ<input type="file" accept=".csv,text/csv,text/comma-separated-values" class="visually-hidden" /></label>
+        <p class="sub" data-csv-msg role="status"></p>
       </section>
       <section class="block" data-install>
         <h2>ホーム画面に追加</h2>
@@ -43,6 +56,9 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
   const clearBtn = $<HTMLButtonElement>('[data-clear]');
   const msg = $<HTMLElement>('[data-msg]');
 
+  const csvLabel = $<HTMLElement>('[data-csv]');
+  const csvMsg = $<HTMLElement>('[data-csv-msg]');
+
   $<HTMLElement>('[data-install]').hidden = isStandalone();
 
   const render = () => {
@@ -51,7 +67,25 @@ export function openSettings(opts: { isBusy: () => boolean; onCleared: () => voi
     $('[data-size]').textContent = formatMB(saved.reduce((n, p) => n + (p.storedBytes ?? 0), 0));
     $<HTMLElement>('[data-nosave]').hidden = state.canSave;
     clearBtn.disabled = state.photos.length === 0;
+    csvLabel.classList.toggle('is-disabled', state.photos.length === 0);
+    csvLabel.querySelector('input')!.disabled = state.photos.length === 0;
   };
+
+  // 要実機確認：iPhone の「ファイル」から CSV を選べること（accept の指定で灰色にならないか）
+  csvLabel.addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    freshInput(input);
+    if (!file) return;
+    if (opts.isBusy()) {
+      csvMsg.textContent = '写真の処理が終わってから選んでください';
+      return;
+    }
+    csvMsg.textContent = '';
+    const { message, changed } = await importWeights(file);
+    csvMsg.textContent = message;
+    if (changed) opts.onWeights();
+  });
 
   clearBtn.addEventListener('click', async () => {
     if (opts.isBusy()) {

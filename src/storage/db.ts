@@ -37,7 +37,7 @@ export interface StoredPhoto {
   manual?: Similarity;
   /** 手動で直した日時。直していなければ undefined（date は写真から読んだ日時のまま） */
   manualDate?: CaptureDate;
-  /** 手で入れた体重（kg）。入れていなければ undefined */
+  /** 手か CSV で入れた体重（kg）。入れていなければ undefined */
   weight?: number;
 }
 

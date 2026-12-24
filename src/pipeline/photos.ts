@@ -27,7 +27,7 @@ export interface Photo {
   align?: AlignState;
   /** 手動で直した位置。あれば自動の結果より優先する */
   manual?: Similarity;
-  /** 手で入れた体重（kg）。入れていなければ undefined */
+  /** 手か CSV で入れた体重（kg）。入れていなければ undefined */
   weight?: number;
 }
 
