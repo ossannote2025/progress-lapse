@@ -102,6 +102,21 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** 公開中のバージョンを version.json として出力する。設定画面の「最新か確認する」が読む（src/version.ts）。 */
+function versionFile(): Plugin {
+  return {
+    name: 'progress-lapse-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({ version: appVersion }),
+      });
+    },
+  };
+}
+
 /**
  * MediaPipe の WASM とモデルの大きさ（バイト）と中身のハッシュ。
  * 大きさは読み込みの進み具合を出すため、ハッシュは端末に保存したデータが古くないかを見分けるために使う。
@@ -125,7 +140,7 @@ const MEDIAPIPE_FILES = {
 // base をリポジトリ名に合わせる（ビルドしたものを見る preview も同じ）。開発サーバーでは / のまま。
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/progress-lapse/' : '/',
-  plugins: [csp(), woff2Only(), serviceWorker()],
+  plugins: [csp(), woff2Only(), serviceWorker(), versionFile()],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
     __BUILD_INFO__: JSON.stringify(buildInfo),
