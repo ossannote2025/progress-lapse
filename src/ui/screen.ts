@@ -1,7 +1,16 @@
 /** メイン画面の上に開く全画面と、確認画面。どちらも <dialog> を使う（Esc・フォーカスはブラウザ任せ）。 */
 
-/** 全画面を開く。閉じたら要素ごと片付けて onClose を呼ぶ。 */
-export function openScreen(title: string, body: string, onClose?: () => void): HTMLDialogElement {
+/**
+ * 全画面を開く。閉じたら要素ごと片付けて onClose を呼ぶ。
+ * ×・Esc・[data-cancel-screen] で閉じる前に canClose を呼び、false なら閉じない
+ * （dialog.close() を直接呼んだときは確かめない）。
+ */
+export function openScreen(
+  title: string,
+  body: string,
+  onClose?: () => void,
+  canClose?: () => boolean | Promise<boolean>,
+): HTMLDialogElement {
   const dialog = document.createElement('dialog');
   dialog.className = 'screen';
   dialog.setAttribute('aria-label', title);
@@ -16,7 +25,25 @@ export function openScreen(title: string, body: string, onClose?: () => void): H
       ${body}
     </div>
   `;
-  dialog.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
+  let asking = false;
+  const requestClose = async () => {
+    if (asking) return;
+    asking = true;
+    try {
+      if (!canClose || (await canClose())) dialog.close();
+    } finally {
+      asking = false;
+    }
+  };
+  for (const b of dialog.querySelectorAll('[data-close], [data-cancel-screen]')) {
+    b.addEventListener('click', () => void requestClose());
+  }
+  dialog.addEventListener('cancel', (e) => {
+    // ファイル選択のキャンセルも同じ名前のイベントで上がってくる
+    if (e.target !== dialog) return;
+    e.preventDefault();
+    void requestClose();
+  });
   dialog.addEventListener('close', () => {
     onClose?.();
     dialog.remove();
@@ -27,7 +54,12 @@ export function openScreen(title: string, body: string, onClose?: () => void): H
 }
 
 /** 確認画面。実行するなら true。 */
-export function confirmScreen(opts: { title: string; text: string; ok: string }): Promise<boolean> {
+export function confirmScreen(opts: {
+  title: string;
+  text: string;
+  ok: string;
+  cancel?: string;
+}): Promise<boolean> {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'confirm';
@@ -44,6 +76,7 @@ export function confirmScreen(opts: { title: string; text: string; ok: string })
     dialog.querySelector('h2')!.textContent = opts.title;
     dialog.querySelector('p')!.textContent = opts.text;
     dialog.querySelector('.btn-main')!.textContent = opts.ok;
+    if (opts.cancel) dialog.querySelector('.btn-sub')!.textContent = opts.cancel;
     dialog.addEventListener('close', () => {
       resolve(dialog.returnValue === 'ok');
       dialog.remove();

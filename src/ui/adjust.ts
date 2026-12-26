@@ -62,7 +62,7 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
       </div>
     </div>
     <div class="dock"><div class="buttons">
-      <button class="btn btn-sub" type="button" data-cancel>キャンセル</button>
+      <button class="btn btn-sub" type="button" data-cancel-screen>キャンセル</button>
       <button class="btn btn-main" type="button" data-save>保存</button>
     </div></div>
   `,
@@ -70,6 +70,14 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
       closed = true;
       canvases.forEach(releaseCanvas);
     },
+    () =>
+      !isDirty() ||
+      confirmScreen({
+        title: '保存せずに閉じますか？',
+        text: '直した内容は残りません。',
+        ok: '閉じる',
+        cancel: '編集に戻る',
+      }),
   );
   const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
   const stage = $<HTMLElement>('[data-stage]');
@@ -110,6 +118,12 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
   const weightInput = $<HTMLInputElement>('[data-weight]');
   const weightError = $<HTMLElement>('[data-weight-error]');
   weightInput.value = p.weight?.toFixed(1) ?? '';
+  const initial = { date: dateInput.value, weight: weightInput.value };
+  /** 開いてから何か変えたか */
+  const isDirty = () =>
+    (isAuto ? p.manual !== undefined : current !== p.manual) ||
+    dateInput.value !== initial.date ||
+    weightInput.value.trim() !== initial.weight;
   weightInput.addEventListener('input', () => (weightError.hidden = true));
 
   if (ref) stage.append(thumbPlane(ref));
@@ -211,7 +225,6 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
     isAuto = true;
     draw();
   });
-  $('[data-cancel]').addEventListener('click', () => dialog.close());
   const saveBtn = $<HTMLButtonElement>('[data-save]');
   // 自動の位置が合っていれば、そのまま確定して「要確認」の印を外せる
   const acceptBtn = $<HTMLButtonElement>('[data-accept]');

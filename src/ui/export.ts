@@ -17,7 +17,7 @@ import { formatDuration } from '../pipeline/timeline';
 import { state } from '../state';
 import { saveExportSettings } from '../storage/settings';
 import { ProgressView } from './progress';
-import { openScreen } from './screen';
+import { confirmScreen, openScreen } from './screen';
 
 function toItem(p: Photo): ExportItem {
   return {
@@ -46,6 +46,10 @@ export function openExport(): void {
   let abort: AbortController | null = null;
   let result: ExportResult | null = null;
   let videoUrl: string | null = null;
+  /** できた動画を保存（共有）したか */
+  let saved = false;
+  /** できた動画の設定。今の設定と違えば、作り直すと変わることを知らせる */
+  let madeWith = '';
 
   const dialog = openScreen(
     '動画を作る',
@@ -54,6 +58,7 @@ export function openExport(): void {
       <div class="result" data-result hidden>
         <video playsinline controls muted loop data-video></video>
         <p class="sub" data-result-info></p>
+        <p data-stale role="status"></p>
       </div>
       <p class="summary" data-summary></p>
       <p class="sub" data-excluded hidden></p>
@@ -91,6 +96,25 @@ export function openExport(): void {
       abort?.abort();
       if (videoUrl) URL.revokeObjectURL(videoUrl);
     },
+    async () => {
+      if (abort) {
+        const stop = await confirmScreen({
+          title: '動画の作成を中止しますか？',
+          text: '閉じると、作りかけの動画は残りません。',
+          ok: '中止して閉じる',
+          cancel: '続ける',
+        });
+        if (!stop) return false;
+        // 確かめている間にできあがっていたら、下でもう一度確かめる
+      }
+      if (!result || saved) return true;
+      return confirmScreen({
+        title: '動画を保存せずに閉じますか？',
+        text: 'できた動画は残りません。もう一度見るには作り直しになります。',
+        ok: '閉じる',
+        cancel: '戻る',
+      });
+    },
   );
 
   const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
@@ -124,12 +148,11 @@ export function openExport(): void {
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = null;
     result = null;
+    saved = false;
     video.removeAttribute('src');
     video.load();
     resultBox.hidden = true;
     saveBtn.hidden = true;
-    exportBtn.textContent = '動画を作る';
-    exportBtn.className = 'btn btn-main';
   };
 
   const refresh = () => {
@@ -158,6 +181,13 @@ export function openExport(): void {
     excluded.hidden = reasons.length === 0;
     excluded.textContent = reasons.join('\n');
     exportBtn.disabled = photos.length === 0 || pending > 0 || method === null || abort !== null;
+    const stale = result !== null && madeWith !== JSON.stringify(s);
+    $<HTMLElement>('[data-stale]').textContent = stale
+      ? '変えた設定は、作り直すと動画に入ります'
+      : '';
+    exportBtn.textContent = result ? '作り直す' : '動画を作る';
+    exportBtn.className = `btn ${result && !stale ? 'btn-sub' : 'btn-main'}`;
+    saveBtn.className = `btn ${stale ? 'btn-sub' : 'btn-main'}`;
     if (pending > 0) {
       errorEl.hidden = false;
       errorEl.textContent = '位置合わせがまだ終わっていない写真があります';
@@ -165,7 +195,6 @@ export function openExport(): void {
   };
 
   form.addEventListener('input', () => {
-    clearResult();
     refresh();
     saveExportSettings(s);
   });
@@ -182,6 +211,7 @@ export function openExport(): void {
     progress.busy('準備中');
     progress.restart();
     try {
+      madeWith = JSON.stringify(s);
       result = await exportVideo(photos.map(toItem), s, method, {
         signal: abort.signal,
         onProgress: (done, total) => {
@@ -194,8 +224,6 @@ export function openExport(): void {
       video.src = videoUrl;
       resultBox.hidden = false;
       saveBtn.hidden = false;
-      exportBtn.textContent = '作り直す';
-      exportBtn.className = 'btn btn-sub';
       $('.screen-body').scrollTo(0, 0);
       const mb = (result.blob.size / 1024 / 1024).toFixed(1);
       resultInfo.textContent =
@@ -224,7 +252,10 @@ export function openExport(): void {
   saveBtn.addEventListener('click', async () => {
     if (!result) return;
     const name = `progress-lapse-${todayStamp()}.${result.extension}`;
-    await saveFile(new File([result.blob], name, { type: result.mimeType }));
+    const target = result;
+    const how = await saveFile(new File([target.blob], name, { type: target.mimeType }));
+    // 共有シートを閉じただけなら、まだ保存していない
+    if (how !== 'canceled' && result === target) saved = true;
   });
 
   refresh();
