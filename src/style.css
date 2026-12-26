@@ -338,6 +338,19 @@ figure + figure figcaption {
   aspect-ratio: 3 / 4;
 }
 
+.mark {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
 .strip [aria-pressed='true'] {
   color: var(--text);
   font-weight: 600;
@@ -649,6 +662,10 @@ form[inert] {
   padding-bottom: 4px;
   font-size: 18px;
   font-weight: 600;
+}
+
+[data-excluded] {
+  white-space: pre-line;
 }
 
 .result {

@@ -52,6 +52,27 @@ export function photoStatus(p: Pick<Photo, 'pose' | 'align'>): PhotoStatus {
   return 'ok';
 }
 
+/** 位置を人に確かめてもらいたい写真か（一覧に「要確認」の印を付ける）。 */
+export function needsReview(p: Pick<Photo, 'pose' | 'align'>): boolean {
+  return ['review', 'none', 'error'].includes(photoStatus(p));
+}
+
+/** 動画に入れる写真と、入れない写真の枚数（理由ごと）。 */
+export function pickForExport<T extends Pick<Photo, 'pose' | 'align' | 'thumb'>>(
+  photos: T[],
+  includeNoPerson: boolean,
+): { photos: T[]; noPerson: number; failed: number; pending: number } {
+  const r = { photos: [] as T[], noPerson: 0, failed: 0, pending: 0 };
+  for (const p of photos) {
+    const s = photoStatus(p);
+    if (s === 'pending') r.pending++;
+    else if (s === 'error' || !p.align || !photoAspect(p)) r.failed++;
+    else if (s === 'none' && !includeNoPerson) r.noPerson++;
+    else r.photos.push(p);
+  }
+  return r;
+}
+
 /** 写真の縦横比（幅 / 高さ）。サムネイルがなければ null。 */
 export function photoAspect(p: Pick<Photo, 'thumb'>): number | null {
   return p.thumb ? p.thumb.width / p.thumb.height : null;
