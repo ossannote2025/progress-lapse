@@ -31,6 +31,17 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
+/* 「切り替え」などのボタンを続けて押したときに、ダブルタップとみなされて画面が拡大されるのを防ぐ。
+   2本指での拡大とスクロールはそのまま使える。要実機確認（iPhone の Safari） */
+html,
+body,
+dialog,
+button,
+input,
+label {
+  touch-action: manipulation;
+}
+
 /* 全画面を開いている間、後ろのメイン画面を動かさない */
 html:has(dialog[open]) {
   overflow: hidden;
