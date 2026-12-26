@@ -4,6 +4,8 @@
 const MIN_KG = 20;
 const MAX_KG = 300;
 
+export const isWeightInRange = (kg: number): boolean => kg >= MIN_KG && kg <= MAX_KG;
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
@@ -15,7 +17,7 @@ export function parseWeight(text: string): number | undefined | null {
   if (s === '') return undefined;
   if (!/^\d+(\.\d*)?$/.test(s)) return null;
   const kg = round1(Number(s));
-  return kg >= MIN_KG && kg <= MAX_KG ? kg : null;
+  return isWeightInRange(kg) ? kg : null;
 }
 
 /** 「62.5kg」の形式。 */

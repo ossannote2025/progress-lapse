@@ -1,6 +1,7 @@
 import { formatMB } from '../pipeline/eta';
 import { isStandalone } from '../pwa';
 import { clearPhotos, state } from '../state';
+import { mountBackup } from './backup';
 import { freshInput } from './fileinput';
 import { confirmScreen, openScreen } from './screen';
 import { importWeights } from './weightimport';
@@ -8,9 +9,14 @@ import { importWeights } from './weightimport';
 /** 設定画面。 */
 export function openSettings(opts: {
   isBusy: () => boolean;
+  /** この画面で写真を読み書きしている間、ほかの処理が始まらないようにする */
+  setBusy: (busy: boolean) => void;
   onCleared: () => void;
   onWeights: () => void;
+  /** バックアップから戻したとき。messages はメイン画面に出す文 */
+  onRestored: (messages: string[]) => void;
 }): void {
+  const closed = new AbortController();
   const dialog = openScreen(
     '設定',
     `
@@ -18,7 +24,7 @@ export function openSettings(opts: {
       <section class="block">
         <h2>写真の扱い</h2>
         <p>写真は端末の外に送信されません。位置合わせも動画の作成も、すべてこの端末の中で行います。入れた体重も、この端末の中だけに保存します。</p>
-        <p class="sub">Safariは、しばらく開かないと保存した写真を消すことがあります。元の写真は写真アプリに残しておいてください。このアプリで撮った写真は、撮った直後の画面から写真アプリにも保存できます。</p>
+        <p class="sub">Safariは、しばらく開かないと保存した写真を消すことがあります。元の写真は写真アプリに残し、ときどき下の「バックアップを作る」で、直した位置・日付・体重も残しておいてください。このアプリで撮った写真は、撮った直後の画面から写真アプリにも保存できます。</p>
       </section>
       <section class="block">
         <h2>保存した写真</h2>
@@ -30,6 +36,7 @@ export function openSettings(opts: {
         <button class="btn btn-sub btn-wide" type="button" data-clear>すべて削除</button>
         <p class="sub" data-msg role="status"></p>
       </section>
+      <section class="block" data-backup></section>
       <section class="block">
         <h2>体重をまとめて入れる</h2>
         <p>体重計のアプリなどから書き出したCSVを選ぶと、写真と同じ日の体重を入れます。先に写真を追加しておいてください。</p>
@@ -40,7 +47,7 @@ export function openSettings(opts: {
       <section class="block" data-install>
         <h2>ホーム画面に追加</h2>
         <p>Safariの共有ボタンから「ホーム画面に追加」を選ぶと、アイコンからすぐ開けます。一度写真を追加したあとは、電波の届かない場所でも使えます。</p>
-        <p class="sub">Safariとは写真の保存場所が別です。ここで追加した写真や、直した位置・日付、入れた体重は引き継がれないので、ホーム画面のアプリで追加し直してください。</p>
+        <p class="sub">Safariとは写真の保存場所が別です。ここで追加した写真は、ホーム画面のアプリに自動では引き継がれません。引っ越すには、ここで「バックアップを作る」を押して「ファイル」に保存し、ホーム画面のアプリの設定で「バックアップから戻す」を押してそのファイルを選んでください。直した位置・日付、入れた体重も移ります。</p>
       </section>
       <section class="block">
         <h2>アプリ</h2>
@@ -51,6 +58,7 @@ export function openSettings(opts: {
       </section>
     </div>
   `,
+    () => closed.abort(),
   );
   const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
   const clearBtn = $<HTMLButtonElement>('[data-clear]');
@@ -61,6 +69,16 @@ export function openSettings(opts: {
 
   $<HTMLElement>('[data-install]').hidden = isStandalone();
 
+  const backup = mountBackup($('[data-backup]'), {
+    isBusy: opts.isBusy,
+    setBusy: opts.setBusy,
+    closed: closed.signal,
+    onRestored: (messages) => {
+      render();
+      opts.onRestored(messages);
+    },
+  });
+
   const render = () => {
     const saved = state.photos.filter((p) => p.storeKey);
     $('[data-count]').textContent = `${saved.length}枚`;
@@ -69,6 +87,7 @@ export function openSettings(opts: {
     clearBtn.disabled = state.photos.length === 0;
     csvLabel.classList.toggle('is-disabled', state.photos.length === 0);
     csvLabel.querySelector('input')!.disabled = state.photos.length === 0;
+    backup.refresh();
   };
 
   // 要実機確認：iPhone の「ファイル」から CSV を選べること（accept の指定で灰色にならないか）
@@ -82,9 +101,13 @@ export function openSettings(opts: {
       return;
     }
     csvMsg.textContent = '';
-    const { message, changed } = await importWeights(file);
+    opts.setBusy(true);
+    const { message, changed } = await importWeights(file).finally(() => opts.setBusy(false));
     csvMsg.textContent = message;
-    if (changed) opts.onWeights();
+    if (changed) {
+      backup.discard();
+      opts.onWeights();
+    }
   });
 
   clearBtn.addEventListener('click', async () => {
@@ -98,7 +121,9 @@ export function openSettings(opts: {
       ok: '削除する',
     });
     if (!ok) return;
-    const cleared = await clearPhotos();
+    opts.setBusy(true);
+    const cleared = await clearPhotos().finally(() => opts.setBusy(false));
+    if (cleared) backup.discard();
     msg.textContent = cleared ? '削除しました' : '削除できませんでした。もう一度お試しください';
     render();
     if (cleared) opts.onCleared();

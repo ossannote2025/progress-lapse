@@ -20,12 +20,9 @@ export const state: {
 let nextId = 0;
 export const newPhotoId = (): number => nextId++;
 
-/** 保存してある写真を読み戻す（起動時に1回）。 */
-export async function restoreSaved(): Promise<void> {
-  state.canSave = (await db.openDb()) !== null;
-  if (!state.canSave) return;
-  const saved = await db.loadAll();
-  const restored: Photo[] = saved.map((r) => ({
+/** 端末内に保存したデータから、画面で使う写真を作る。 */
+export function fromSaved(r: db.StoredPhoto): Photo {
+  return {
     id: newPhotoId(),
     file: r.image,
     lastModified: r.lastModified,
@@ -38,8 +35,15 @@ export async function restoreSaved(): Promise<void> {
     pose: r.pose,
     manual: r.manual && fromStored(r.manual),
     weight: r.weight,
-  }));
-  state.photos = sortPhotos([...state.photos, ...restored]);
+  };
+}
+
+/** 保存してある写真を読み戻す（起動時に1回）。 */
+export async function restoreSaved(): Promise<void> {
+  state.canSave = (await db.openDb()) !== null;
+  if (!state.canSave) return;
+  const saved = await db.loadAll();
+  state.photos = sortPhotos([...state.photos, ...saved.map(fromSaved)]);
   alignAll(state.photos);
 }
 

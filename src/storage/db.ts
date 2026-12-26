@@ -96,6 +96,44 @@ export async function loadAll(): Promise<StoredPhoto[]> {
   }
 }
 
+/** 保存した写真の key の一覧。読めなければ null。 */
+export async function loadKeys(): Promise<string[] | null> {
+  try {
+    const t = await store('readonly');
+    return t && ((await req(t.s.getAllKeys())) as string[]);
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+
+/** 1枚だけ読む。なければ undefined（読めなければ例外）。 */
+export async function load(key: string): Promise<StoredPhoto | undefined> {
+  const t = await store('readonly');
+  return t ? await req(t.s.get(key) as IDBRequest<StoredPhoto | undefined>) : undefined;
+}
+
+/**
+ * 新しく1枚保存する。同じ key の写真があれば上書きせずに 'failed'、空き容量が足りなければ 'full'。
+ * 要実機確認：iPhone Safari でも、容量不足のときに QuotaExceededError になるか（違えば 'failed' として数える）。
+ */
+export async function add(p: StoredPhoto): Promise<'ok' | 'full' | 'failed'> {
+  let cause: unknown = null;
+  try {
+    const t = await store('readwrite');
+    if (!t) return 'failed';
+    const r = t.s.add(p);
+    // tx.error は中断が終わるまで入らないので、書き込みそのものの失敗はここで拾う
+    r.onerror = () => (cause = r.error);
+    await done(t.tx);
+    return 'ok';
+  } catch (e) {
+    cause ??= e;
+    console.error(cause);
+    return (cause as Error | null)?.name === 'QuotaExceededError' ? 'full' : 'failed';
+  }
+}
+
 /** 1枚保存する。保存できたら true（空き容量不足などで失敗したら false）。 */
 export async function put(p: StoredPhoto): Promise<boolean> {
   try {

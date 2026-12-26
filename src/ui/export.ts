@@ -1,6 +1,6 @@
 import { EXPORT_RANGES } from '../config';
 import type { BackgroundMode } from '../pipeline/background';
-import { formatDate } from '../pipeline/date';
+import { formatDate, todayStamp } from '../pipeline/date';
 import {
   detectExportMethod,
   type ExportItem,
@@ -27,11 +27,6 @@ function toItem(p: Photo): ExportItem {
     dateLabel: formatDate(p.date),
     weightLabel: p.weight === undefined ? null : formatWeight(p.weight),
   };
-}
-
-function todayStamp(): string {
-  const d = new Date();
-  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function rangeAttrs(k: keyof typeof EXPORT_RANGES): string {
