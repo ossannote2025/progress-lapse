@@ -11,23 +11,13 @@ import {
   makeTimeline,
 } from '../pipeline/encode';
 import { saveFile } from '../pipeline/save';
-import { type Photo, photoAspect, photoStatus } from '../pipeline/photos';
+import { type Photo, photoAspect, pickForExport } from '../pipeline/photos';
 import { formatWeight } from '../pipeline/weight';
 import { formatDuration } from '../pipeline/timeline';
 import { state } from '../state';
 import { saveExportSettings } from '../storage/settings';
 import { ProgressView } from './progress';
 import { openScreen } from './screen';
-
-/** 動画に入れる写真。読めなかった写真は入れない。人が見つからない写真は設定しだい。 */
-function exportablePhotos(includeNoPerson: boolean): Photo[] {
-  return state.photos.filter((p) => {
-    const s = photoStatus(p);
-    if (s === 'error' || s === 'pending' || !p.align || !photoAspect(p)) return false;
-    if (s === 'none' && !includeNoPerson) return false;
-    return true;
-  });
-}
 
 function toItem(p: Photo): ExportItem {
   return {
@@ -66,6 +56,7 @@ export function openExport(): void {
         <p class="sub" data-result-info></p>
       </div>
       <p class="summary" data-summary></p>
+      <p class="sub" data-excluded hidden></p>
       <form data-settings>
         <label class="slider"><span>1枚の表示時間</span>
           <input type="range" name="frameDuration" ${rangeAttrs('frameDuration')} />
@@ -105,6 +96,7 @@ export function openExport(): void {
   const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
   const form = $<HTMLFormElement>('[data-settings]');
   const summary = $<HTMLElement>('[data-summary]');
+  const excluded = $<HTMLElement>('[data-excluded]');
   const methodEl = $<HTMLElement>('[data-method]');
   const progress = new ProgressView();
   $('.dock').prepend(progress.el);
@@ -152,14 +144,21 @@ export function openExport(): void {
     for (const k of ['frameDuration', 'fade', 'endHold'] as const) {
       $<HTMLOutputElement>(`[data-out="${k}"]`).textContent = `${s[k].toFixed(1)}秒`;
     }
-    const photos = exportablePhotos(s.includeNoPerson);
-    const pending = state.photos.some((p) => photoStatus(p) === 'pending');
+    const { photos, noPerson, failed, pending } = pickForExport(state.photos, s.includeNoPerson);
     const tl = makeTimeline(photos.length, s);
     summary.textContent = photos.length
-      ? `${photos.length}枚  ${formatDuration(tl.duration)}`
+      ? `${photos.length < state.photos.length ? `${state.photos.length}枚中` : ''}${photos.length}枚  ${formatDuration(tl.duration)}`
       : '動画に入れられる写真がありません';
-    exportBtn.disabled = photos.length === 0 || pending || method === null || abort !== null;
-    if (pending) {
+    const reasons = [
+      noPerson > 0
+        ? `${noPerson}枚は体が見つからないため入りません。「体が見つからない写真も入れる」を選ぶと入ります。`
+        : '',
+      failed > 0 ? `${failed}枚は写真を解析できなかったため入りません。` : '',
+    ].filter(Boolean);
+    excluded.hidden = reasons.length === 0;
+    excluded.textContent = reasons.join('\n');
+    exportBtn.disabled = photos.length === 0 || pending > 0 || method === null || abort !== null;
+    if (pending > 0) {
       errorEl.hidden = false;
       errorEl.textContent = '位置合わせがまだ終わっていない写真があります';
     }
@@ -173,7 +172,7 @@ export function openExport(): void {
 
   exportBtn.addEventListener('click', async () => {
     if (!method) return;
-    const photos = exportablePhotos(s.includeNoPerson);
+    const { photos } = pickForExport(state.photos, s.includeNoPerson);
     clearResult();
     errorEl.hidden = true;
     abort = new AbortController();

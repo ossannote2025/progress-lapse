@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { captureDateFromMillis, dateSortKey, formatDate } from '../src/pipeline/date';
-import { photoKey, photoStatus, setManualDate, sortPhotos } from '../src/pipeline/photos';
+import { needsReview, photoKey, photoStatus, pickForExport, setManualDate, sortPhotos } from '../src/pipeline/photos';
+import type { PoseResult } from '../src/pipeline/torso';
 
 const D = (y: number, mo: number, d: number, h = 0) => ({
   year: y, month: mo, day: d, hour: h, minute: 0, second: 0,
@@ -107,5 +108,33 @@ describe('setManualDate', () => {
     setManualDate(b, undefined);
     expect(b.dateSource).toBe('file');
     expect(sortPhotos([a, b]).map((x) => x.id)).toEqual([0, 1]);
+  });
+});
+
+describe('needsReview と pickForExport', () => {
+  const thumb = { url: '', width: 3, height: 4 };
+  const transform = { a: 1, b: 0, tx: 0, ty: 0 };
+  const align = (source: 'auto' | 'fallback' | 'manual') => ({ transform, source, suspicious: false });
+  const pose = (status: 'ok' | 'review' | 'none') => ({ status, torso: null }) as unknown as PoseResult;
+  const ok = { thumb, pose: pose('ok'), align: align('auto') };
+  const review = { thumb, pose: pose('review'), align: align('auto') };
+  const none = { thumb, pose: pose('none'), align: align('fallback') };
+  const failed = { thumb, pose: null, align: align('fallback') };
+  const pending = { thumb, pose: undefined, align: align('fallback') };
+  const fixed = { thumb, pose: pose('none'), align: align('manual') };
+  const all = [ok, review, none, failed, pending, fixed];
+
+  it('自信のない写真だけに印を付け、手で直した写真と解析前の写真には付けない', () => {
+    expect(all.filter(needsReview)).toEqual([review, none, failed]);
+  });
+  it('入れない写真を理由ごとに数える', () => {
+    expect(pickForExport(all, false)).toEqual({
+      photos: [ok, review, fixed], noPerson: 1, failed: 1, pending: 1,
+    });
+  });
+  it('体が見つからない写真は、設定で入れられる', () => {
+    expect(pickForExport(all, true)).toEqual({
+      photos: [ok, review, none, fixed], noPerson: 0, failed: 1, pending: 1,
+    });
   });
 });

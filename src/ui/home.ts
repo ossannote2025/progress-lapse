@@ -1,6 +1,6 @@
 import { daysBetween, formatDate } from '../pipeline/date';
 import { releaseCanvas } from '../pipeline/load';
-import { type Photo, photoStatus } from '../pipeline/photos';
+import { needsReview, type Photo, photoStatus } from '../pipeline/photos';
 import { formatWeight, formatWeightChange } from '../pipeline/weight';
 import { needsPoseDownload, preloadPoseAssets } from '../pipeline/pose';
 import { isStandalone } from '../pwa';
@@ -27,7 +27,8 @@ function importMessages(r: ImportResult): string[] {
 
 /** 位置合わせについての一言（見出しの下に出す）。 */
 function hint(shown: Photo[]): string {
-  const bad = shown.find((p) => ['none', 'error', 'review'].includes(photoStatus(p)));
+  // 選んだ写真（右）を先に見る
+  const bad = [...shown].reverse().find(needsReview);
   if (!bad) return '写真を長押しすると、位置と日付を直したり、体重を入れたりできます';
   const s = photoStatus(bad);
   return s === 'review'
@@ -66,6 +67,7 @@ export function mountHome(root: HTMLElement): void {
         <section class="change" data-change>
           <h2><span data-days></span><span data-weight-change hidden></span></h2>
           <p class="sub" data-hint></p>
+          <button class="link" type="button" data-review hidden></button>
         </section>
         <ol class="strip" data-strip aria-label="すべての写真"></ol>
         <p class="sub note" data-date-note hidden>* 撮影日が読めず、ファイルの日付で代用。写真を長押しすると直せます</p>
@@ -88,6 +90,7 @@ export function mountHome(root: HTMLElement): void {
   const addLabel = $<HTMLLabelElement>('[data-add]');
   const videoBtn = $<HTMLButtonElement>('[data-video]');
   const cameraBtn = $<HTMLButtonElement>('[data-camera]');
+  const reviewBtn = $<HTMLButtonElement>('[data-review]');
   const progress = new ProgressView();
   $('.dock').prepend(progress.el);
 
@@ -214,6 +217,12 @@ export function mountHome(root: HTMLElement): void {
         const pic = document.createElement('span');
         pic.className = 'thumb';
         pic.append(thumbPlane(p));
+        if (needsReview(p)) {
+          const mark = document.createElement('span');
+          mark.className = 'mark';
+          mark.textContent = '要確認';
+          pic.append(mark);
+        }
         const date = document.createElement('span');
         date.textContent = dateText(p);
         b.append(pic, date);
@@ -238,6 +247,9 @@ export function mountHome(root: HTMLElement): void {
   };
 
   const renderDock = () => {
+    const review = state.photos.filter(needsReview).length;
+    reviewBtn.hidden = busy || review === 0;
+    reviewBtn.textContent = `確認が必要な写真 ${review}枚を順に直す`;
     addLabel.classList.toggle('is-disabled', busy);
     addLabel.querySelector('input')!.disabled = busy;
     cameraBtn.disabled = busy;
@@ -310,6 +322,25 @@ export function mountHome(root: HTMLElement): void {
       showMessages(saveFailed ? ['直した内容を端末に保存できませんでした。次に開いたときは元に戻ります。'] : []);
     });
   };
+
+  /** 「順に直す」で最後に開いた写真 */
+  let reviewed: Photo | null = null;
+  reviewBtn.addEventListener('click', () => {
+    if (busy) return;
+    // 前に開いた写真より後ろを先に探し、なければ先頭に戻る
+    const from = reviewed ? state.photos.indexOf(reviewed) + 1 : 0;
+    const p = [...state.photos.slice(from), ...state.photos.slice(0, from)].find(needsReview);
+    if (!p) return;
+    reviewed = p;
+    // 最初の写真はいつも左に出ているので、右の写真は変えない
+    if (p !== state.photos[0]) {
+      selectedId = p.id;
+      markSelected();
+      scrollToSelected();
+      renderPair();
+    }
+    adjust(p);
+  });
 
   strip.addEventListener('click', (e) => {
     const p = byId((e.target as Element).closest<HTMLElement>('button')?.dataset.id);

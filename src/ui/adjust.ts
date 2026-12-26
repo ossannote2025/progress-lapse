@@ -9,7 +9,7 @@ import {
 import { alignAll, autoAlign, personalHeadRatio } from '../pipeline/autoalign';
 import { formatDate, fromInputValue, toInputValue } from '../pipeline/date';
 import { releaseCanvas } from '../pipeline/load';
-import { type Photo, photoAspect, setManualDate, sortPhotos } from '../pipeline/photos';
+import { needsReview, type Photo, photoAspect, setManualDate, sortPhotos } from '../pipeline/photos';
 import { parseWeight } from '../pipeline/weight';
 import { removePhoto, state } from '../state';
 import * as db from '../storage/db';
@@ -43,6 +43,7 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
       aria-label="写真の位置。矢印キーでも動かせます"></div>
     <div class="screen-body adjust-body">
       <p class="sub" data-help></p>
+      <button class="link" type="button" data-accept hidden>この位置でよい</button>
       <label class="slider"><span>大きさ</span>
         <input type="range" min="0.5" max="2" step="0.005" data-scale /></label>
       <label class="slider"><span>傾き</span>
@@ -50,6 +51,7 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
       <div class="slider"><span aria-hidden="true">日付</span>
         <input class="text-input" type="datetime-local" required aria-label="日付" data-date />
         <button class="link" type="button" data-date-reset aria-label="元の日付に戻す" hidden>元に戻す</button></div>
+      <p role="alert" data-date-error hidden>日付と時刻を入れてください</p>
       <label class="slider"><span>体重</span>
         <input class="text-input" type="text" inputmode="decimal" autocomplete="off" maxlength="8"
           placeholder="未入力" data-weight /><span>kg</span></label>
@@ -82,10 +84,12 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
 
   const dateInput = $<HTMLInputElement>('[data-date]');
   const dateReset = $<HTMLButtonElement>('[data-date-reset]');
+  const dateError = $<HTMLElement>('[data-date-error]');
   const originalDate = toInputValue(p.original.date);
   dateInput.value = toInputValue(p.date);
   const onDate = () => {
     dateReset.hidden = dateInput.value === originalDate;
+    dateError.hidden = true;
   };
   onDate();
   dateInput.addEventListener('input', onDate);
@@ -93,12 +97,12 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
     dateInput.value = originalDate;
     onDate();
   });
-  /** 保存する日時。元のまま・空なら undefined（写真から読んだ日時を使う） */
+  /** 保存する日時。元のままなら undefined（写真から読んだ日時を使う）、空や読めない日時なら null */
   const manualDate = () => {
     if (dateInput.value === originalDate) return undefined;
     // 触っていなければ、前に直した日時をそのまま使う
     if (dateInput.value === toInputValue(p.date)) return p.date;
-    return fromInputValue(dateInput.value) ?? undefined;
+    return fromInputValue(dateInput.value);
   };
 
   // ---- 体重 ----
@@ -208,17 +212,30 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
     draw();
   });
   $('[data-cancel]').addEventListener('click', () => dialog.close());
-  $<HTMLButtonElement>('[data-save]').addEventListener('click', async (e) => {
+  const saveBtn = $<HTMLButtonElement>('[data-save]');
+  // 自動の位置が合っていれば、そのまま確定して「要確認」の印を外せる
+  const acceptBtn = $<HTMLButtonElement>('[data-accept]');
+  acceptBtn.hidden = !needsReview(p);
+  acceptBtn.addEventListener('click', () => {
+    isAuto = false;
+    saveBtn.click();
+  });
+  saveBtn.addEventListener('click', async () => {
+    const date = manualDate();
+    if (date === null) {
+      dateError.hidden = false;
+      dateInput.focus();
+      return;
+    }
     const weight = parseWeight(weightInput.value);
     if (weight === null) {
       weightError.hidden = false;
       weightInput.focus();
       return;
     }
-    (e.currentTarget as HTMLButtonElement).disabled = true;
+    saveBtn.disabled = acceptBtn.disabled = true;
     p.weight = weight;
     p.manual = isAuto ? undefined : current;
-    const date = manualDate();
     setManualDate(p, date);
     state.photos = sortPhotos(state.photos);
     alignAll(state.photos);

@@ -72,8 +72,9 @@ export function frameAt(tl: Timeline, k: number, hint = 0): FrameSpec {
 
 /** 秒を「12.3秒」「1分05秒」の形にする。 */
 export function formatDuration(sec: number): string {
-  if (sec < 60) return `${sec.toFixed(1)}秒`;
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec - m * 60);
-  return `${m}分${String(s).padStart(2, '0')}秒`;
+  // 先に丸めてから分ける（あとで丸めると「1分60秒」になる）
+  const tenths = Math.round(sec * 10);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)}秒`;
+  const total = Math.round(sec);
+  return `${Math.floor(total / 60)}分${String(total % 60).padStart(2, '0')}秒`;
 }

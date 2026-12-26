@@ -66,4 +66,10 @@ describe('formatDuration', () => {
     expect(formatDuration(3.2)).toBe('3.2秒');
     expect(formatDuration(65)).toBe('1分05秒');
   });
+  it('丸めて60秒になるときは分に繰り上げる', () => {
+    expect(formatDuration(59.94)).toBe('59.9秒');
+    expect(formatDuration(59.96)).toBe('1分00秒');
+    expect(formatDuration(119.4)).toBe('1分59秒');
+    expect(formatDuration(119.6)).toBe('2分00秒');
+  });
 });
