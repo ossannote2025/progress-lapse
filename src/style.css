@@ -248,6 +248,7 @@ input {
   width: 100%;
   padding: 0;
   border: 0;
+  cursor: pointer;
   /* 出力の左右を少しだけ切って、体を大きく見せる */
   aspect-ratio: 2 / 3;
   -webkit-tap-highlight-color: transparent;
