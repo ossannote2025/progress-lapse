@@ -1,6 +1,7 @@
 import { formatMB } from '../pipeline/eta';
 import { isStandalone } from '../pwa';
 import { clearPhotos, state } from '../state';
+import { fetchLatestVersion, isNewer, reloadToLatest } from '../version';
 import { mountBackup } from './backup';
 import { freshInput } from './fileinput';
 import { confirmScreen, openScreen } from './screen';
@@ -55,6 +56,9 @@ export function openSettings(opts: {
           <div><dt>バージョン</dt><dd>${__APP_VERSION__}</dd></div>
           <div><dt>更新日時</dt><dd>${__BUILD_INFO__}</dd></div>
         </dl>
+        <button class="btn btn-sub btn-wide" type="button" data-version-check>最新か確認する</button>
+        <button class="btn btn-main btn-wide" type="button" data-version-update hidden>新しいバージョンに更新する</button>
+        <p class="sub" data-version-msg role="status"></p>
       </section>
     </div>
   `,
@@ -127,6 +131,57 @@ export function openSettings(opts: {
     msg.textContent = cleared ? '削除しました' : '削除できませんでした。もう一度お試しください';
     render();
     if (cleared) opts.onCleared();
+  });
+
+  const checkBtn = $<HTMLButtonElement>('[data-version-check]');
+  const updateBtn = $<HTMLButtonElement>('[data-version-update]');
+  const versionMsg = $<HTMLElement>('[data-version-msg]');
+
+  checkBtn.addEventListener('click', async () => {
+    checkBtn.disabled = true;
+    versionMsg.textContent = '確認しています…';
+    try {
+      const latest = await fetchLatestVersion();
+      const found = isNewer(latest, __APP_VERSION__);
+      versionMsg.textContent = found
+        ? `新しいバージョン ${latest} があります。`
+        : '最新のバージョンです。';
+      checkBtn.hidden = found;
+      updateBtn.hidden = !found;
+    } catch (e) {
+      console.warn('バージョンを確認できません', e);
+      versionMsg.textContent = '確認できませんでした。電波の届く場所でもう一度お試しください。';
+    } finally {
+      checkBtn.disabled = false;
+    }
+  });
+
+  updateBtn.addEventListener('click', async () => {
+    if (opts.isBusy()) {
+      versionMsg.textContent = '写真の処理が終わってから更新してください';
+      return;
+    }
+    // 端末に保存できていない写真は、開き直すと消える
+    const unsaved = state.photos.filter((p) => !p.storeKey).length;
+    if (unsaved > 0) {
+      const ok = await confirmScreen({
+        title: '更新しますか？',
+        text: `保存できていない写真が${unsaved}枚あります。更新すると画面を開き直すので、その写真は選び直しになります。`,
+        ok: '更新する',
+      });
+      if (!ok) return;
+    }
+    updateBtn.disabled = true;
+    versionMsg.textContent = '更新しています…';
+    opts.setBusy(true);
+    try {
+      await reloadToLatest();
+    } catch (e) {
+      console.warn('更新できません', e);
+      opts.setBusy(false);
+      updateBtn.disabled = false;
+      versionMsg.textContent = '更新できませんでした。電波の届く場所でもう一度お試しください。';
+    }
   });
 
   render();
