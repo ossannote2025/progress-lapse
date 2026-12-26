@@ -169,7 +169,8 @@ export function mountBackup(
     }),
   );
 
-  // 要実機確認：iPhone の共有シートに「"ファイル"に保存」が出て、ZIP のまま保存できること（数百MBでも）
+  // 実機確認済み（iPhone、2026-12-26、写真10枚）：共有シートから「ファイル」に ZIP のまま保存できる。
+  // 要実機確認：写真が何百枚もある（数百MBの）ときも保存できること
   $('[data-save]').addEventListener('click', async () => {
     if (!file) return;
     saveMsg.textContent = '';
@@ -204,8 +205,8 @@ export function mountBackup(
     if (text !== undefined) opts.onRestored(opts.closed.aborted ? [text] : []);
   };
 
-  // 要実機確認：iPhone の「ファイル」から ZIP を選べること（accept の指定で灰色にならないか）、
-  // 選んだだけで展開されないこと、iCloud Drive にあって未ダウンロードのファイルも読めること
+  // 実機確認済み（iPhone、2026-12-26、写真10枚）：保存した ZIP を選んで、ホーム画面のアプリで戻せる。
+  // 要実機確認：iCloud Drive にあって未ダウンロードのファイルも読めること
   restoreLabel.addEventListener('click', (e) => {
     if (!opts.isBusy()) return;
     e.preventDefault();
