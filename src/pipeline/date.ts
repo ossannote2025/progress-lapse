@@ -7,6 +7,12 @@ export function formatDate(d: CaptureDate): string {
   return `${d.year}.${pad(d.month)}.${pad(d.day)}`;
 }
 
+/** 今日の日付を「20261220」の形式にする（保存するファイルの名前用）。 */
+export function todayStamp(): string {
+  const d = captureDateFromMillis(Date.now());
+  return `${d.year}${pad(d.month)}${pad(d.day)}`;
+}
+
 /** a から b までの日数（時刻は見ず、カレンダーの日付で数える）。 */
 export function daysBetween(a: CaptureDate, b: CaptureDate): number {
   const day = (d: CaptureDate) => Date.UTC(d.year, d.month - 1, d.day) / 86_400_000;

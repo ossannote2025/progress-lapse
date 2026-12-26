@@ -60,7 +60,7 @@ export function mountHome(root: HTMLElement): void {
           <h2>最初の写真を撮るか、追加してください</h2>
           <p>体の写真を追加すると、大きさと位置を自動でそろえて並べます。まとめて選ぶこともできます。</p>
           <p>写真は端末の外に送信されません。</p>
-          <p data-standalone-note hidden>Safariで追加した写真は、ホーム画面のアプリには引き継がれません。お手数ですが、もう一度追加してください。</p>
+          <p data-standalone-note hidden>Safariで追加した写真は、ホーム画面のアプリに自動では引き継がれません。Safariの設定画面でバックアップを作り、このアプリの設定画面の「バックアップから戻す」で選ぶと移せます。</p>
           <p class="sub" data-download-note hidden>初回だけ、解析用データ（最大約20MB）をダウンロードします。Wi-Fiでの利用をおすすめします。</p>
         </section>
         <div class="pair" data-pair></div>
@@ -365,10 +365,19 @@ export function mountHome(root: HTMLElement): void {
   $('[data-settings]').addEventListener('click', () => {
     openSettings({
       isBusy: () => busy,
+      setBusy: (b) => {
+        busy = b;
+        renderDock();
+      },
       onCleared: () => {
         selectedId = null;
         showMessages([]);
         render();
+      },
+      onRestored: (messages) => {
+        selectedId = null;
+        // 解析が済んでいない写真があれば続けて解析する（なければすぐ終わる）
+        void analyze(messages);
       },
       onWeights: () => {
         const left = strip.scrollLeft;
