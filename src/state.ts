@@ -43,25 +43,12 @@ export async function restoreSaved(): Promise<void> {
   alignAll(state.photos);
 }
 
-/** 写真を1枚だけ取り除き、object URL と保存したデータも消す。見つかれば true。 */
-export function removePhoto(id: number): boolean {
-  return removePhotos(new Set([id])) > 0;
-}
-
-/** 写真をまとめて取り除き、object URL と保存したデータも消す。取り除いた枚数を返す。 */
-export function removePhotos(ids: ReadonlySet<number>): number {
-  const keep: Photo[] = [];
-  const keys: string[] = [];
-  for (const p of state.photos) {
-    if (ids.has(p.id)) {
-      releasePhoto(p);
-      if (p.storeKey) keys.push(p.storeKey);
-    } else keep.push(p);
-  }
-  const removed = state.photos.length - keep.length;
-  state.photos = keep;
-  void db.remove(keys);
-  return removed;
+/** 写真を1枚取り除き、保存したデータも消す。消せなければ何も変えずに false。 */
+export async function removePhoto(p: Photo): Promise<boolean> {
+  if (p.storeKey && !(await db.remove(p.storeKey))) return false;
+  releasePhoto(p);
+  state.photos = state.photos.filter((q) => q !== p);
+  return true;
 }
 
 /** すべての写真を取り除き、保存したデータも消す。消せなければ何も変えずに false。 */

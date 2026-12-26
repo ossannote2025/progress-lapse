@@ -172,17 +172,30 @@ export function mountHome(root: HTMLElement): void {
     canvases = [];
     const first = state.photos[0];
     const right = selected();
-    const shown = first && right ? (state.photos.length === 1 ? [first] : [first, right]) : [];
+    const shown = first && right ? (first === right ? [first] : [first, right]) : [];
     const figs = shown.map(figure);
-    pair.classList.toggle('is-single', shown.length === 1);
+    const alone = state.photos.length === 1;
+    pair.classList.toggle('is-single', alone);
+    pair.classList.toggle('is-unpaired', shown.length === 1);
     pair.replaceChildren(...figs);
+    if (shown.length === 1 && !alone) {
+      // 最初の写真を選んだとき：同じ写真を2枚並べず、右は空けておく
+      const blank = document.createElement('p');
+      blank.className = 'photo pair-blank';
+      blank.textContent = '下の一覧から選んでください';
+      pair.append(blank);
+    }
     old.forEach(releaseCanvas);
 
     if (first && right) {
-      $('[data-days]').textContent =
-        state.photos.length === 1
-          ? '次の写真を追加すると比べられます'
-          : `${daysBetween(first.date, right.date)}日間の変化`;
+      const days = daysBetween(first.date, right.date);
+      $('[data-days]').textContent = alone
+        ? '次の写真を追加すると比べられます'
+        : first === right
+          ? 'ほかの写真を選ぶと比べられます'
+          : days === 0
+            ? '同じ日の写真'
+            : `${days}日間の変化`;
       const change = $<HTMLElement>('[data-weight-change]');
       change.hidden = first === right || first.weight === undefined || right.weight === undefined;
       if (!change.hidden) change.textContent = formatWeightChange(first.weight!, right.weight!);
@@ -281,7 +294,7 @@ export function mountHome(root: HTMLElement): void {
     }
   };
 
-  const add = async (files: File[]) => {
+  const add = async (files: File[], weight?: number) => {
     const images = files.filter((f) => f.type.startsWith('image/') || f.type === '');
     if (images.length === 0 || busy) return;
     busy = true;
@@ -294,7 +307,7 @@ export function mountHome(root: HTMLElement): void {
     progress.restart();
     report(0, images.length);
     await nextPaint();
-    const result = await importPhotos(images, report);
+    const result = await importPhotos(images, report, weight);
     if (result.added > 0) selectedId = null; // 最新の写真に戻す
     await analyze(importMessages(result));
   };
@@ -383,7 +396,7 @@ export function mountHome(root: HTMLElement): void {
   cameraBtn.addEventListener('click', () => {
     // お手本は最初の写真。選択中の写真にも切り替えられる
     const refs = [...new Set([state.photos[0], selected()])].filter((p) => p !== undefined);
-    openCamera(refs, (file) => void add([file]));
+    openCamera(refs, (file, weight) => void add([file], weight));
   });
 
   videoBtn.addEventListener('click', () => {

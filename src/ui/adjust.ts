@@ -60,6 +60,7 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
         <button class="link" type="button" data-auto>自動の位置に戻す</button>
         <button class="link" type="button" data-remove>この写真を削除</button>
       </div>
+      <p role="alert" data-remove-error hidden>削除できませんでした。もう一度お試しください</p>
     </div>
     <div class="dock"><div class="buttons">
       <button class="btn btn-sub" type="button" data-cancel-screen>キャンセル</button>
@@ -262,14 +263,23 @@ export function openAdjust(p: Photo, ref: Photo | null, onChange: (saveFailed: b
     dialog.close();
     onChange(!saved);
   });
-  $('[data-remove]').addEventListener('click', async () => {
+  const removeBtn = $<HTMLButtonElement>('[data-remove]');
+  const removeError = $<HTMLElement>('[data-remove-error]');
+  removeBtn.addEventListener('click', async () => {
+    removeError.hidden = true;
     const ok = await confirmScreen({
       title: `${formatDate(p.date)} の写真を削除しますか？`,
       text: 'このアプリに保存した分だけを消します。端末の写真アプリの写真は消えません。',
       ok: '削除する',
     });
     if (!ok) return;
-    removePhoto(p.id);
+    removeBtn.disabled = saveBtn.disabled = acceptBtn.disabled = true;
+    if (!(await removePhoto(p))) {
+      removeBtn.disabled = saveBtn.disabled = acceptBtn.disabled = false;
+      removeError.hidden = false;
+      removeError.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     alignAll(state.photos);
     dialog.close();
     onChange(false);

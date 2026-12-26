@@ -27,6 +27,7 @@ import { canvasToJpeg, decodeScaled, releaseCanvas } from '../pipeline/load';
 import type { Photo } from '../pipeline/photos';
 import { detectBody, loadPoseLandmarker } from '../pipeline/pose';
 import { saveFile } from '../pipeline/save';
+import { parseWeight } from '../pipeline/weight';
 import { state } from '../state';
 import { decodeForPlane, photoTransform, place, thumbPlane } from './frame';
 import { openScreen } from './screen';
@@ -110,12 +111,15 @@ function cameraErrorText(e: unknown): string {
 /**
  * お手本の写真と腕の線を重ねて、体の位置を合わせながら撮る画面。
  * 映像はこの端末の中で描画と姿勢推定に使うだけで、保存も送信もしない（保存するのは撮った1枚だけ）。
- * refs はお手本にできる写真（先頭が最初に使うもの）。onShot は「この写真を使う」で呼ぶ。
+ * refs はお手本にできる写真（先頭が最初に使うもの）。onShot は「この写真を使う」で、入れた体重（kg）と一緒に呼ぶ。
  *
  * 画面に見えているとおりに写る：内側カメラは鏡のように左右を反転して表示し、反転したまま保存する。
  * 鏡に映った体を外側カメラで撮った写真と、左右がそろう。
  */
-export function openCamera(refs: Photo[], onShot: (file: File) => void): void {
+export function openCamera(
+  refs: Photo[],
+  onShot: (file: File, weight: number | undefined) => void,
+): void {
   let closed = false;
   let stream: MediaStream | null = null;
   /** カメラを開き直した回数。古い getUserMedia の結果を捨てるために使う */
@@ -153,6 +157,10 @@ export function openCamera(refs: Photo[], onShot: (file: File) => void): void {
         <button class="link" type="button" data-ref-next>切り替え</button>
       </div>
       <div data-review hidden>
+        <label class="slider"><span>体重</span>
+          <input class="text-input" type="text" inputmode="decimal" autocomplete="off" maxlength="8"
+            placeholder="入れなくてもかまいません" data-weight /><span>kg</span></label>
+        <p role="alert" data-weight-error hidden>体重は 20〜300 の数字で入れてください（例：62.5）</p>
         <p class="sub">Safariは保存した写真を消すことがあります。残しておきたい写真は、写真アプリにも保存してください。</p>
         <button class="link" type="button" data-save>写真アプリにも保存</button>
       </div>
@@ -519,11 +527,20 @@ export function openCamera(refs: Photo[], onShot: (file: File) => void): void {
   $('[data-save]').addEventListener('click', () => {
     if (shot) void saveFile(shot);
   });
+  const weightInput = $<HTMLInputElement>('[data-weight]');
+  const weightError = $<HTMLElement>('[data-weight-error]');
+  weightInput.addEventListener('input', () => (weightError.hidden = true));
   $('[data-use]').addEventListener('click', () => {
     const file = shot;
     if (!file) return;
+    const weight = parseWeight(weightInput.value);
+    if (weight === null) {
+      weightError.hidden = false;
+      weightInput.focus();
+      return;
+    }
     dialog.close();
-    onShot(file);
+    onShot(file, weight);
   });
 
   applyOpacity();

@@ -19,10 +19,14 @@ export interface ImportResult {
   saveFailed: number;
 }
 
-/** 選んだ写真を読み込み、端末内に保存して、撮影日時順に state.photos へ加える。 */
+/**
+ * 選んだ写真を読み込み、端末内に保存して、撮影日時順に state.photos へ加える。
+ * weight は、撮った直後に入れた体重（kg）。
+ */
 export async function importPhotos(
   files: File[],
   onProgress: (done: number, total: number) => void,
+  weight?: number,
 ): Promise<ImportResult> {
   const result: ImportResult = { added: 0, skipped: 0, unreadable: 0, saveFailed: 0 };
   const queue = [...files];
@@ -53,6 +57,7 @@ export async function importPhotos(
       dateSource: source,
       original: { date, source },
       thumb: { url: URL.createObjectURL(img.thumb), width: img.thumbWidth, height: img.thumbHeight },
+      weight,
     };
     if (state.canSave) {
       const ok =
@@ -66,6 +71,7 @@ export async function importPhotos(
           date,
           dateSource: source,
           lastModified: file.lastModified,
+          weight,
         }));
       if (ok) {
         photo.storeKey = key;
