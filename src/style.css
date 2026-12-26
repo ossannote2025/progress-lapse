@@ -254,6 +254,18 @@ input {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 比べる写真を選んでいないときの、右側の空き */
+.pair-blank {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  padding: 16px;
+  cursor: default;
+  color: var(--text-sub);
+  font-size: 15px;
+  text-align: center;
+}
+
 .pair.is-single {
   grid-template-columns: 1fr;
 }
@@ -300,7 +312,10 @@ figure + figure figcaption {
   line-height: 1.3;
 }
 
-.is-single + .change h2 {
+.is-unpaired + .change h2 {
+  /* 日数の見出しと同じ高さにして、下の一覧を動かさない */
+  min-height: 34px;
+  align-items: center;
   font-size: 19px;
 }
 
