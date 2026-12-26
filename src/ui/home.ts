@@ -29,11 +29,11 @@ function importMessages(r: ImportResult): string[] {
 function hint(shown: Photo[]): string {
   // 選んだ写真（右）を先に見る
   const bad = [...shown].reverse().find(needsReview);
-  if (!bad) return '写真を長押しすると、位置と日付を直したり、体重を入れたりできます';
+  if (!bad) return '大きな写真を押すと、位置と日付を直したり、体重を入れたりできます';
   const s = photoStatus(bad);
   return s === 'review'
-    ? `${formatDate(bad.date)} の写真は位置がずれているかもしれません。長押しで直せます`
-    : `${formatDate(bad.date)} の写真は体を見つけられませんでした。長押しで位置を合わせられます`;
+    ? `${formatDate(bad.date)} の写真は位置がずれているかもしれません。大きな写真を押すと直せます`
+    : `${formatDate(bad.date)} の写真は体を見つけられませんでした。大きな写真を押すと位置を合わせられます`;
 }
 
 /** メイン画面：最初の写真と選択中の写真を並べて比べる。 */
@@ -60,6 +60,7 @@ export function mountHome(root: HTMLElement): void {
           <h2>最初の写真を撮るか、追加してください</h2>
           <p>体の写真を追加すると、大きさと位置を自動でそろえて並べます。まとめて選ぶこともできます。</p>
           <p>写真は端末の外に送信されません。</p>
+          <p data-install-note hidden>ホーム画面のアイコンから使う場合は、写真を入れる前に、Safariの共有ボタンから「ホーム画面に追加」を選んでください。写真の保存場所がSafariとは別なので、あとから追加すると、バックアップでの引っ越しが必要になります。</p>
           <p data-standalone-note hidden>Safariで追加した写真は、ホーム画面のアプリに自動では引き継がれません。Safariの設定画面でバックアップを作り、このアプリの設定画面の「バックアップから戻す」で選ぶと移せます。</p>
           <p class="sub" data-download-note hidden>初回だけ、解析用データ（最大約20MB）をダウンロードします。Wi-Fiでの利用をおすすめします。</p>
         </section>
@@ -70,7 +71,7 @@ export function mountHome(root: HTMLElement): void {
           <button class="link" type="button" data-review hidden></button>
         </section>
         <ol class="strip" data-strip aria-label="すべての写真"></ol>
-        <p class="sub note" data-date-note hidden>* 撮影日が読めず、ファイルの日付で代用。写真を長押しすると直せます</p>
+        <p class="sub note" data-date-note hidden>* 撮影日が読めず、ファイルの日付で代用。大きな写真を押すと直せます</p>
         <p class="sub note" data-save-note hidden>この環境では写真を保存できません。次に開いたときは選び直しです。</p>
         <div class="note" data-msg role="status"></div>
       </main>
@@ -356,10 +357,11 @@ export function mountHome(root: HTMLElement): void {
       if (p && !busy) adjust(p);
     });
   }
-  // 長押しできないキーボード・読み上げ操作では、決定で開く（指やマウスのクリックは detail が 1 以上）
+  // 大きな写真は、押すだけでも開く（一覧で押すのは写真の選択）
   pair.addEventListener('click', (e) => {
     const p = byId((e.target as Element).closest<HTMLElement>('button')?.dataset.id);
-    if (e.detail === 0 && p && !busy) adjust(p);
+    // 長押しで開いたあとに指を離したときのクリックで、二重に開かない
+    if (p && !busy && !document.querySelector('dialog[open]')) adjust(p);
   });
 
   $('[data-settings]').addEventListener('click', () => {
@@ -405,6 +407,7 @@ export function mountHome(root: HTMLElement): void {
   });
 
   $<HTMLElement>('[data-standalone-note]').hidden = !isStandalone();
+  $<HTMLElement>('[data-install-note]').hidden = isStandalone();
   if (state.photos.length === 0) {
     needsPoseDownload()
       .then((needed) => ($<HTMLElement>('[data-download-note]').hidden = !needed))

@@ -155,11 +155,11 @@ try {
   console.log(await page.locator('[data-hint]').textContent());
   await shot('home');
 
-  // ---- 位置を直す（長押しで開く） ----
-  await right.click({ delay: 700 });
+  // ---- 位置を直す（写真を押すと開く） ----
+  await right.click();
   await screen.waitFor();
   await shot('adjust');
-  await screen.locator('[data-cancel]').click();
+  await screen.locator('[data-cancel-screen]').click();
 
   // ---- 撮る ----
   await page.locator('[data-camera]').click();
