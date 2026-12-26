@@ -31,7 +31,7 @@ export async function importWeights(file: File): Promise<{ message: string; chan
   const notes: string[] = [];
   if (m.kept > 0) notes.push(`${m.kept}枚はすでに体重が入っているので変えません。`);
   if (m.missing > 0) notes.push(`${m.missing}枚は同じ日の記録がありません。`);
-  if (m.undated > 0) notes.push(`${m.undated}枚は撮影日が読めていないので入れません（写真を長押しして日付を直すと入れられます）。`);
+  if (m.undated > 0) notes.push(`${m.undated}枚は撮影日が読めていないので入れません（メイン画面で大きな写真を押し、日付を直すと入れられます）。`);
   if (csv.unreadable > 0) notes.push(`CSVの${csv.unreadable}行は読めませんでした。`);
   if (m.matches.length === 0) return stop(`体重を入れられる写真がありませんでした。${notes.join('')}`);
 
