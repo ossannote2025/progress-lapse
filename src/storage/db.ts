@@ -128,15 +128,17 @@ export async function patch(
   }
 }
 
-export async function remove(keys: string[]): Promise<void> {
-  if (keys.length === 0) return;
+/** 保存した写真を1枚消す。消せたら true。 */
+export async function remove(key: string): Promise<boolean> {
   try {
     const t = await store('readwrite');
-    if (!t) return;
-    for (const k of keys) t.s.delete(k);
+    if (!t) return false;
+    t.s.delete(key);
     await done(t.tx);
+    return true;
   } catch (e) {
     console.error(e);
+    return false;
   }
 }
 
