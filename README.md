@@ -2,7 +2,7 @@
 
 ジムの鏡の前で撮りためた体の写真を、位置をそろえてタイムラプス動画にするWebアプリです。
 
-**アプリを開く → https://ossannote2025.github.io/progress-lapse/**
+**アプリを開く → https://ossannote.github.io/progress-lapse/**
 
 - インストールも登録も不要です。iPhoneのSafariで開けばそのまま使えます
 - 写真を選ぶと、立ち位置・距離・傾きのズレを自動でそろえます

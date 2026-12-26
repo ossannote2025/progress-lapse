@@ -7,7 +7,7 @@ The texts below are copied unmodified from the NOTICE file of
 contained in the 0.10.35 files distributed with progress-lapse. Some of the
 listed components may not actually be present. How the list was made is
 described in THIRD_PARTY_NOTICES.md of
-https://github.com/ossannote2025/progress-lapse
+https://github.com/ossannote/progress-lapse
 
 Eigen is distributed under the Mozilla Public License 2.0. Its source code is
 available at https://gitlab.com/libeigen/eigen
